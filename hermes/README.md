@@ -326,6 +326,27 @@ Edite `/opt/hermes/hermes.env` e `docker compose up -d --force-recreate`.
    agendar `hermes -z` via `cron`/systemd externo — o cron interno do Hermes usa o mesmo
    caminho de sessão que não reproduziu a perda de tools nesse teste.
 
+10. **Never let Hermes schedule a cron job that restarts its own gateway.** On
+    2026-12-09 Hermes enabled Codex OAuth image generation from the Telegram DM, was
+    refused `hermes gateway restart` from inside the gateway, and worked around it: it
+    wrote `/opt/data/scripts/restart-hermes-imagegen.sh` (`/command/s6-svc -u -k
+    /run/service/gateway-default`, i.e. SIGKILL) and scheduled it as a one-shot
+    `no_agent` cron job (`45bf9f0d29cd`, once at 18:05 ET). Crons run inside the
+    gateway, so the script killed the gateway before the job was marked done
+    (`repeat.completed` stayed 0, `last_run_at` null). On every restart s6 brought the
+    gateway back, the cron ticker saw the job overdue and ran it again: SIGKILL about
+    every 8 s for ~30 min (200+ restarts). Telegram looked connected for a few seconds
+    each time, then went silent, and the restarts tripped Telegram flood control on
+    `set_my_commands` (menu only; it clears by itself in ~30 min).
+    **Diagnose:** `docker exec hermes /command/s6-svdt /run/service/gateway-default`
+    lists the deaths (`signal SIGKILL`); the container itself stays `Up` with
+    `RestartCount=0`, so `docker ps` looks healthy. Then look in
+    `/opt/data/cron/jobs.json` for a job whose `script` restarts or kills the gateway.
+    **Fix:** back up `jobs.json`, then from outside the gateway run
+    `docker exec -u hermes hermes sh -c 'cd /opt/data; HOME=/opt/data /opt/hermes/.venv/bin/hermes cron remove <id>'`.
+    The gateway stabilises on the next start. To reload config, restart from the host
+    (`docker restart hermes`), never from a Hermes cron or tool call.
+
 ## Build do zero (referência)
 
 ```bash
