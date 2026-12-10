@@ -10,6 +10,15 @@ let probe: Promise<{ kind: 'active' | 'none' | 'disabled' | 'expired' | 'unavail
 export function ownedIdentityActive() {
     return currentBrowserAuthAuthority() === 'owned' || active || (typeof window !== 'undefined' && window.sessionStorage.getItem(modeKey) === 'true')
 }
+/** Sends a signed-out visitor to sign-in. The identity page is always loaded as its own
+ * document: Cross-Origin-Opener-Policy is fixed when a document loads, and only
+ * /auth/identity is served with `same-origin-allow-popups`, which the Google popup needs.
+ * Client-side routing would keep the previous page's `same-origin`, which cuts the popup
+ * off, and Firebase then reports it as closed by the user. */
+export function redirectToSignIn(navigate: (path: string) => void) {
+    if (ownedIdentityActive()) window.location.replace('/auth/identity')
+    else navigate('/login')
+}
 export function preferOwnedIdentity() {
     lockLegacyBrowserAuth()
     active = true

@@ -5,7 +5,7 @@ import { Route, Switch, useLocation, useSearch } from 'wouter'
 import { Toaster } from './components/ui/toaster'
 import { ThemeProvider } from './components/theme-provider'
 import { AuthProvider, useAuth } from './hooks/useAuth'
-import { ownedIdentityActive } from './lib/owned-identity'
+import { redirectToSignIn } from './lib/owned-identity'
 import { requestAppReload } from './lib/app-update'
 import { MultiSessionProvider } from './hooks/useMultiSession'
 import { MailboxProvider } from './hooks/useMailbox'
@@ -156,7 +156,7 @@ function AdminCheck({ children }: { children: React.ReactNode }) {
     React.useEffect(() => {
         if (isLoading) return
         if (!user) {
-            navigate(ownedIdentityActive() ? '/auth/identity' : '/login')
+            redirectToSignIn(navigate)
             return
         }
         if (isAdmin === false) {
@@ -175,7 +175,7 @@ function MailCheck({ children }: { children: React.ReactNode }) {
     const [, navigate] = useLocation()
 
     React.useEffect(() => {
-        if (!isLoading && !user) navigate(ownedIdentityActive() ? '/auth/identity' : '/login')
+        if (!isLoading && !user) redirectToSignIn(navigate)
     }, [user, isLoading, navigate])
 
     if (isLoading || !user) return <Spinner />
@@ -234,7 +234,7 @@ function OutreachCheck({ children }: { children: React.ReactNode }) {
     const [, navigate] = useLocation()
 
     React.useEffect(() => {
-        if (!isLoading && !user) navigate(ownedIdentityActive() ? '/auth/identity' : '/login')
+        if (!isLoading && !user) redirectToSignIn(navigate)
     }, [user, isLoading, navigate])
 
     if (isLoading || !user) return <Spinner />
@@ -314,7 +314,7 @@ function RootRedirect() {
     React.useEffect(() => {
         if (isLoading) return
         if (!user) {
-            navigate(ownedIdentityActive() ? '/auth/identity' : '/login')
+            redirectToSignIn(navigate)
             return
         }
         if (isAdmin === null) return
