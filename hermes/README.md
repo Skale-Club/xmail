@@ -240,7 +240,7 @@ O Hermes faz o Instagram **@simula.gol** seguir seguidores brasileiros de contas
 LDPlayer 14 + InstaAddict em `Z:\Apps\InstaAddict`, no IP residencial onde a conta está logada.
 Nada de Instagram roda no servidor.
 
-- **MCP `instaaddict`** em `config.yaml`: `url: http://10.0.2.1:18765/mcp`, header
+- **MCP `instaaddict`** em `config.yaml`: `url: http://10.0.2.1:18764/mcp` (o porteiro, abaixo), header
   `Authorization: Bearer …` (o token vive só no `config.yaml` do volume e em
   `%USERPROFILE%\.instaaddict-mcp\token` no PC), `timeout: 200`. 7 tools fixas
   (`instaaddict_status`, `_report`, `_dry_run`, `_check`, `_follow`, `_unfollow`, `_job`);
@@ -253,6 +253,14 @@ Nada de Instagram roda no servidor.
   `Match User iatunnel` no fim do `sshd_config` (`AllowTcpForwarding remote`,
   `GatewayPorts clientspecified`, `PermitListen 10.0.2.1:18765`, `ForceCommand nologin`).
   Backup: `/etc/ssh/sshd_config.bak-iatunnel-*`. Root não mudou.
+- **Porteiro `instaaddict-gate` (adicionado 2026-12-10):** serviço systemd no host
+  (`/opt/instaaddict-gate/gate.py`, só stdlib, `DynamicUser`), em `10.0.2.1:18764`. Repassa
+  tudo para o túnel `10.0.2.1:18765`; com o PC fora, responde sozinho: `initialize`, `ping` e
+  `tools/list` (última lista que o PC mandou, em `/var/lib/instaaddict-gate/tools.json`, ou
+  `tools.seed.json`) e `tools/call` com o aviso de PC offline. Motivo: o Hermes desiste de um
+  MCP depois de poucas falhas e não volta sozinho, então cada noite com o PC dormindo sumia
+  com as tools até um `/reload-mcp`. Token em `/etc/instaaddict-gate/token` (600, o mesmo do
+  PC). Log: `journalctl -u instaaddict-gate`. Arquivos em `hermes/instaaddict-follow/server/`.
 - **No PC:** `ia_mcp.py` (servidor MCP só com stdlib, em 127.0.0.1:8765, e o laço do túnel)
   sobe escondido no login do Windows por `Startup\InstaAddict MCP bridge.vbs`. Log de auditoria
   de cada chamada: `%USERPROFILE%\.instaaddict-mcp\audit.jsonl`. PC desligado ou dormindo =
@@ -261,8 +269,10 @@ Nada de Instagram roda no servidor.
   `hermes/instaaddict-follow/` (`SKILL.md` do servidor; `pc/` com a ponte, o `ia.py` e as
   correções locais do InstaAddict).
 - **Se a rede `hermes_default` for recriada com outro gateway**, troque `10.0.2.1` no
-  `config.yaml`, no `PermitListen`/`permitlisten` do servidor e em `IA_TUNNEL_BIND` no PC.
-- **Remover:** tirar `instaaddict` de `mcp_servers` e reiniciar; apagar o `Match User iatunnel`
+  `config.yaml`, no `PermitListen`/`permitlisten` do servidor, em `IA_TUNNEL_BIND` no PC e nos
+  `GATE_BIND`/`GATE_UPSTREAM` da unit do porteiro.
+- **Remover:** tirar `instaaddict` de `mcp_servers` e reiniciar; `systemctl disable --now instaaddict-gate`
+  e apagar `/opt/instaaddict-gate`, `/etc/instaaddict-gate` e a unit; apagar o `Match User iatunnel`
   (+ `systemctl reload ssh`), `userdel iatunnel`, `/etc/ssh/authorized_keys/iatunnel`; no PC,
   apagar o `.vbs` do Startup e encerrar o `python.exe` da ponte pelo PID.
 

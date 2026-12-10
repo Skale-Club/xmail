@@ -1,0 +1,142 @@
+[
+ {
+  "name": "instaaddict_status",
+  "description": "Check the Android emulator on the owner's PC: starts LDPlayer if needed, checks Instagram, declines permission prompts. Also returns follows done today. No follows.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "instaaddict_report",
+  "description": "List every account the bot followed for @simula.gol, with date, source and current status (followed/unfollowed). Read only.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "instaaddict_dry_run",
+  "description": "Start a dry run: visit followers of the source accounts and show who the Brazil filter would follow or skip. Follows nobody. Returns a job_id.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Source accounts whose followers are visited"
+    },
+    "profiles": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 30
+    }
+   },
+   "required": [
+    "sources"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "instaaddict_follow",
+  "description": "Start a REAL follow session for @simula.gol: follows Brazilian followers of the source accounts. Only after the owner approved the source and the number in the chat. Max 30 per session, 60 per day. Returns a job_id.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Instagram usernames without @"
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 30
+    },
+    "owner_approval": {
+     "type": "string",
+     "description": "The owner's own words approving this exact action, quoted from the chat."
+    }
+   },
+   "required": [
+    "sources",
+    "count",
+    "owner_approval"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "instaaddict_check",
+  "description": "Start a check of profiles: opens each one, reads the bio and says FOLLOW or SKIP with the reason (Brazil filter). Changes nothing. Returns a job_id.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "users": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Instagram usernames without @"
+    }
+   },
+   "required": [
+    "users"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "instaaddict_unfollow",
+  "description": "Start unfollowing accounts for @simula.gol (they are never followed again). Only after the owner approved these exact accounts. Returns a job_id.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "users": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Instagram usernames without @"
+    },
+    "owner_approval": {
+     "type": "string",
+     "description": "The owner's own words approving this exact action, quoted from the chat."
+    }
+   },
+   "required": [
+    "users",
+    "owner_approval"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "instaaddict_job",
+  "description": "Status and recent output of a job started by dry_run/follow/check/unfollow. Omit job_id for the latest job. A follow session of 10 takes about 4 minutes.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "job_id": {
+     "type": "string"
+    },
+    "tail": {
+     "type": "integer",
+     "minimum": 5,
+     "maximum": 200
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  }
+ }
+]

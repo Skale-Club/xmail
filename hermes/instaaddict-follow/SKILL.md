@@ -67,9 +67,15 @@ Jobs return a `job_id` right away. Poll `instaaddict_job` every 30 to 60 seconds
 
 ## When the tools fail
 
-- Tool missing, connection refused or timeout: the PC is off, asleep, or the bridge is
-  not running. Tell Vanildo: "O PC de casa não respondeu; ligue o PC e entre no Windows
-  (a ponte sobe sozinha)." Do not retry in a loop.
+- A result that says "O PC de casa do Vanildo está offline": the PC is off, asleep or
+  not logged in, and nothing ran. Tell Vanildo: "O PC de casa não respondeu; ligue o PC
+  e entre no Windows (a ponte sobe sozinha)." Do not retry in a loop. The tools stay
+  listed while the PC is off (an always-on gate on the server answers for it) and work
+  again by themselves when it is back; no `/reload-mcp` is needed.
+- A result that says "A ligação com o PC de casa caiu no meio desta chamada": the call may
+  or may not have run. Never repeat it; when the PC answers, check `instaaddict_job`.
+- Tools missing altogether: the gate service on the server is down (`systemctl status
+  instaaddict-gate` on the host); tell Vanildo.
 - `busy`: a job is running; poll `instaaddict_job`.
 - `daily_cap`: 60 follows today; suggest tomorrow.
 - Log says `Please change the language manually to English!`, `Unable to open
