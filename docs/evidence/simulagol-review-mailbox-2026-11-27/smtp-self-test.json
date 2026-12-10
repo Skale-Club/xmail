@@ -1,0 +1,14 @@
+{
+  "recipient": "play-review@simulagol.com",
+  "messageId": "<simulagol-play-review-check-20261127@simulagol.com>",
+  "status": "delivered",
+  "alreadyPresent": true,
+  "stored": [
+    {
+      "id": "d7ba74b0-442d-4619-a96e-9c038b708e27",
+      "folder": "inbox",
+      "subject": "SimulaGol reviewer mailbox verification"
+    }
+  ],
+  "externalProviderTested": false
+}

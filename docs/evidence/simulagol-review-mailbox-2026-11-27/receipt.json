@@ -1,0 +1,43 @@
+{
+  "mode": "inspect",
+  "address": "play-review@simulagol.com",
+  "organizationSlug": "simula-gol",
+  "organizationId": "1c852582-dcff-463d-b24c-264aa1c1ee7f",
+  "domainId": "628f3ddd-3a6b-44a5-998b-86295eb92e79",
+  "userId": "c3ddc9dd-9838-470c-adbf-79a3dae803ab",
+  "mailboxId": "d2806003-d039-4598-8242-a930394b9c30",
+  "domainStatus": "verified",
+  "hasPassword": false,
+  "localControl": true,
+  "folderCount": 6,
+  "created": {
+    "organization": false,
+    "domain": false,
+    "user": false,
+    "mailbox": false,
+    "localControl": false
+  },
+  "dnsRecords": [
+    {
+      "type": "MX",
+      "name": "@",
+      "priority": 10,
+      "value": "mx.skale.club"
+    },
+    {
+      "type": "TXT",
+      "name": "@",
+      "value": "skaleclub-verification:4189b250-dedd-4130-aa07-ba32d7001a3f"
+    },
+    {
+      "type": "TXT",
+      "name": "@",
+      "value": "v=spf1 mx ~all"
+    },
+    {
+      "type": "TXT",
+      "name": "skaleclub._domainkey.simulagol.com",
+      "value": "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwskFEvnL3EmHK7Xm5RH8iTkaxYdoSwlX4Cx5ywNwFUWxmao1zfZKMMNwl7hwo1ldqb2FLaTNM6LASv6mNHGiuZ79QX9IR5rZ+IjXlMRgQHJongieY7yWTgAEC7NH5S4a+tvf0dnb+hy0qNmYqDLlRLVY9ok2VDpIPe9jhYChpn2FSmEjMF/BxTkT2ZZ4KbH/kNQCIo9kH7QsNeYqAVh8L3w8prBNMRWqV3C56uaVyD4PIdxmVBFbrDM17OqCOInJpJphkeJwUPnnqtDxj12fDcMEbxJaPllMEMcxGfkQQm6CKp9VJbNkF3xJFhLa5Pns6P0iifreCTADL2nWKA9jXQIDAQAB"
+    }
+  ]
+}

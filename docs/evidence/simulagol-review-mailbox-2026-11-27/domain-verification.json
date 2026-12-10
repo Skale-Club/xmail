@@ -1,0 +1,42 @@
+{
+  "mode": "inspect",
+  "domain": "simulagol.com",
+  "allChecksPass": true,
+  "exactDkim": true,
+  "dnsResults": {
+    "verification": {
+      "found": true
+    },
+    "spf": {
+      "found": true,
+      "error": null
+    },
+    "dkim": {
+      "found": true,
+      "error": null
+    },
+    "dmarc": {
+      "found": true,
+      "error": null
+    },
+    "mx": {
+      "found": true,
+      "error": null
+    },
+    "returnPath": {
+      "found": true,
+      "error": null
+    }
+  },
+  "state": {
+    "status": "verified",
+    "verifiedAt": "2026-11-27T20:35:50.871Z",
+    "spf_status": "verified",
+    "dkim_status": "verified",
+    "dmarc_status": "verified",
+    "mx_status": "verified",
+    "return_path_status": "verified"
+  },
+  "updated": false,
+  "publicDkimSha256": "3c492080e63eea5cb437fc112bf6bd371cf5552186094abb8727bf57349e71be"
+}
