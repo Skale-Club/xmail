@@ -9,7 +9,9 @@ Run it with InstaAddict's own Python, for example:
     Z:\\Apps\\InstaAddict\\runtime\\python.exe ia.py report
 
 Paths can be changed with the environment variables INSTAADDICT_HOME,
-LDCONSOLE, ADB_DIR, IA_DEVICE and IA_ACCOUNT.
+LDCONSOLE, ADB_DIR, IA_DEVICE, IA_ACCOUNT, IA_PYTHON and IA_PACKAGES.
+IA_DEVICE=auto uses the one Android on adb (a real phone on the homelab);
+the default is LDPlayer's emulator-5554 on the owner's PC.
 """
 
 import argparse
@@ -36,14 +38,25 @@ ADB_DIR = os.environ.get(
 )
 DEVICE = os.environ.get("IA_DEVICE", "emulator-5554")
 ACCOUNT = os.environ.get("IA_ACCOUNT", "simula.gol")
-PYTHON = HOME / "runtime" / "python.exe"
+PYTHON = Path(os.environ.get("IA_PYTHON", HOME / "runtime" / "python.exe"))
+PACKAGES = Path(os.environ.get("IA_PACKAGES", HOME / "packages"))
 IG = "com.instagram.android"
 FOLLOW_BUTTON = f"{IG}:id/profile_header_follow_button"
 MAX_FOLLOWS = 30
 
 os.environ["PATH"] = ADB_DIR + os.pathsep + os.environ.get("PATH", "")
-sys.path.insert(0, str(HOME / "packages"))
-ADB = shutil.which("adb") or "adb"
+sys.path.insert(0, str(PACKAGES))
+ADB = os.environ.get("ADB") or shutil.which("adb") or "adb"
+
+
+def adb_rows():
+    out = subprocess.run([ADB, "devices"], capture_output=True, text=True).stdout
+    return [line.split()[:2] for line in out.splitlines()[1:] if len(line.split()) >= 2]
+
+
+if DEVICE == "auto":
+    _ready = [serial for serial, state in adb_rows() if state == "device"]
+    DEVICE = _ready[0] if len(_ready) == 1 else ""
 
 
 def account_dir(account):
@@ -89,7 +102,26 @@ def open_profile(d, user):
     dismiss_dialogs(d)
 
 
+def phone_problem():
+    """Plain-language reason the plugged-in phone cannot be used, or None."""
+    rows = adb_rows()
+    ready = [s for s, st in rows if st == "device"]
+    if len(ready) > 1:
+        return f"More than one Android on adb ({', '.join(ready)}); leave only the phone plugged in."
+    if ready:
+        return None
+    if any(st == "unauthorized" for _, st in rows):
+        return "The phone is plugged in but USB debugging is not allowed yet: unlock it and tap Allow (tick Always allow)."
+    if rows:
+        return f"The phone shows up as {rows[0][1]}; unplug and plug it again."
+    return "No phone on adb: plug the phone into the homelab with USB debugging on."
+
+
 def cmd_device(args):
+    if os.environ.get("IA_DEVICE") == "auto":
+        problem = phone_problem()
+        if problem:
+            sys.exit(problem)
     if not device_ready():
         if not LDCONSOLE.exists():
             sys.exit(f"LDPlayer not found at {LDCONSOLE}")
@@ -144,7 +176,7 @@ def run_bot(account, config):
     log = logs / f"hermes-{datetime.datetime.now():%Y%m%d-%H%M%S}.log"
     env = dict(os.environ)
     env.update(
-        PYTHONPATH=str(HOME / "packages"),
+        PYTHONPATH=str(PACKAGES),
         PYTHONNOUSERSITE="1",
         PYTHONDONTWRITEBYTECODE="1",
         PYTHONIOENCODING="utf-8",

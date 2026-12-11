@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""InstaAddict gate: an always-on MCP front for the bridge on the owner's PC.
+"""InstaAddict gate: an always-on MCP front for the InstaAddict bridge.
 
 Hermes gives up on an MCP server after a few failed connects and never comes
-back on its own, while the owner's PC sleeps or is off for hours. This gate
-runs on the Hermes host, listens on the hermes_default gateway and forwards
-every request to the reverse SSH tunnel (10.0.2.1:18765 -> PC 127.0.0.1:8765).
-When the tunnel or the PC is down it answers by itself: initialize, ping and
-tools/list from the last tool list the PC sent, and tools/call with a clear
-"PC offline" error. Hermes therefore always sees the 7 tools, and they start
-working again as soon as the PC is back, with no /reload-mcp.
+back on its own. This gate runs on the Hermes host, listens on the
+hermes_default gateway and forwards every request to a reverse SSH tunnel:
+since 2026-12-10 the homelab phone bridge (10.0.2.1:18766, container
+instaaddict-phone); before that the owner's PC (10.0.2.1:18765, LDPlayer).
+When the tunnel or the bridge is down it answers by itself: initialize, ping
+and tools/list from the last tool list the bridge sent, and tools/call with a
+clear "offline" error. Hermes therefore always sees the 7 tools, and they
+start working again as soon as the bridge is back, with no /reload-mcp.
 
 Stdlib only. Config by environment:
   GATE_BIND      listen address           (default 10.0.2.1:18764)
-  GATE_UPSTREAM  tunnel address           (default 10.0.2.1:18765)
+  GATE_UPSTREAM  tunnel address           (default 10.0.2.1:18766, homelab phone)
   GATE_TOKEN_FILE bearer token file       (default $CREDENTIALS_DIRECTORY/token)
   GATE_STATE_DIR where tools.json is kept (default $STATE_DIRECTORY or .)
 """
@@ -31,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 BIND = os.environ.get("GATE_BIND", "10.0.2.1:18764")
-UPSTREAM = os.environ.get("GATE_UPSTREAM", "10.0.2.1:18765")
+UPSTREAM = os.environ.get("GATE_UPSTREAM", "10.0.2.1:18766")
 TOKEN_FILE = Path(
     os.environ.get("GATE_TOKEN_FILE")
     or Path(os.environ.get("CREDENTIALS_DIRECTORY", ".")) / "token"
@@ -46,13 +47,13 @@ PROTOCOL_VERSIONS = {"2025-06-18", "2025-03-26", "2024-11-05"}
 PASS_HEADERS = ("Content-Type", "Accept", "Authorization", "Mcp-Session-Id", "MCP-Protocol-Version")
 
 OFFLINE_TEXT = (
-    "O PC de casa do Vanildo está offline (desligado, dormindo ou sem login no Windows), "
-    "então nada foi feito no Instagram. Avise o Vanildo e não tente de novo agora; "
-    "as ferramentas voltam sozinhas quando o PC ligar."
+    "O homelab do Vanildo (onde fica o celular do Instagram) está fora do ar: servidor desligado, "
+    "sem internet ou container instaaddict-phone parado. Nada foi feito no Instagram. Avise o Vanildo "
+    "e não tente de novo agora; as ferramentas voltam sozinhas quando o homelab responder."
 )
 LOST_TEXT = (
-    "A ligação com o PC de casa caiu no meio desta chamada; não dá para saber se ela rodou. "
-    "Não repita: quando o PC responder, use instaaddict_job (sem job_id) para ver o que aconteceu."
+    "A ligação com o homelab caiu no meio desta chamada; não dá para saber se ela rodou. "
+    "Não repita: quando o homelab responder, use instaaddict_job (sem job_id) para ver o que aconteceu."
 )
 
 
@@ -122,8 +123,8 @@ def local_reply(msg: dict, reason: str) -> dict | None:
         result = {
             "protocolVersion": asked if asked in PROTOCOL_VERSIONS else "2025-06-18",
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "instaaddict-pc", "version": "1.0.0"},
-            "instructions": "Grows @simula.gol on Instagram from the owner's PC. Real follows and unfollows need the owner's approval in the chat first.",
+            "serverInfo": {"name": "instaaddict-homelab", "version": "1.1.0"},
+            "instructions": "Grows @simula.gol on Instagram from an Android phone on the owner's homelab. Real follows and unfollows need the owner's approval in the chat first.",
         }
     elif method == "ping":
         result = {}

@@ -1,5 +1,5 @@
 [Unit]
-Description=InstaAddict MCP gate for Hermes (always-on front for the owner's PC bridge)
+Description=InstaAddict MCP gate for Hermes (always-on front for the homelab phone bridge)
 Documentation=file:///opt/xmail/hermes/README.md
 After=network-online.target docker.service
 Wants=network-online.target
@@ -9,7 +9,7 @@ StartLimitIntervalSec=0
 Type=simple
 ExecStart=/usr/bin/python3 /opt/instaaddict-gate/gate.py
 Environment=GATE_BIND=10.0.2.1:18764
-Environment=GATE_UPSTREAM=10.0.2.1:18765
+Environment=GATE_UPSTREAM=10.0.2.1:18766
 LoadCredential=token:/etc/instaaddict-gate/token
 DynamicUser=yes
 StateDirectory=instaaddict-gate

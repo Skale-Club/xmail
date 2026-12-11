@@ -1,0 +1,45 @@
+# Run on the homelab:  cd /DATA/Apps/InstaAddict/hermes-skill/homelab && docker compose up -d --build
+# Secrets and adb keys live in /DATA/AppData/instaaddict-phone (root only), never in this folder.
+name: instaaddict-phone
+
+services:
+  bridge:
+    build: .
+    image: instaaddict-phone:1
+    container_name: instaaddict-phone
+    restart: unless-stopped
+    environment:
+      TZ: America/New_York  # same clock as the PC: the daily follow cap counts by date
+      INSTAADDICT_HOME: /ia
+      IA_MODE: phone
+      IA_PYTHON: /usr/local/bin/python
+      IA_PACKAGES: /opt/ia-pkg
+      ADB_DIR: /usr/bin
+      IA_DEVICE: auto
+      IA_MCP_STATE: /state
+      IA_SERVER_NAME: instaaddict-homelab
+      IA_TUNNEL_BIND: 10.0.2.1:18766
+      IA_TUNNEL_KEY: /state/tunnel_ed25519
+      IA_KNOWN_HOSTS: /state/known_hosts
+    volumes:
+      - /DATA/Apps/InstaAddict:/ia
+      - /DATA/Apps/InstaAddict/packages/InstaAddict:/opt/ia-pkg/InstaAddict:ro
+      - /DATA/AppData/instaaddict-phone/state:/state
+      # adb's own key: the phone's "always allow" keeps working after rebuilds.
+      - /DATA/AppData/instaaddict-phone/android:/root/.android
+      # USB, with hotplug: the phone can be plugged in after the container starts.
+      - /dev/bus/usb:/dev/bus/usb
+    device_cgroup_rules:
+      - "c 189:* rmw"
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"

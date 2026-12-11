@@ -253,9 +253,18 @@ Nada de Instagram roda no servidor.
   `Match User iatunnel` no fim do `sshd_config` (`AllowTcpForwarding remote`,
   `GatewayPorts clientspecified`, `PermitListen 10.0.2.1:18765`, `ForceCommand nologin`).
   Backup: `/etc/ssh/sshd_config.bak-iatunnel-*`. Root não mudou.
+- **Celular no homelab (caminho ativo desde 2026-12-10; a ponte do PC foi desligada):** container
+  `instaaddict-phone` no ZimaOS (`/DATA/Apps/InstaAddict/hermes-skill/homelab`, cópia em
+  `hermes/instaaddict-follow/homelab/`) com a mesma ponte em `IA_MODE=phone`, adb por USB e
+  tela apagada via scrcpy. Túnel próprio para `10.0.2.1:18766` com outra chave
+  (`permitlisten="10.0.2.1:18766"`; o `PermitListen` do `Match User iatunnel` agora lista
+  18765 e 18766; backup `sshd_config.bak-pre-iahomelab-*`). Mesmo token do PC. O porteiro
+  usa `GATE_UPSTREAM=10.0.2.1:18766` e o aviso de offline fala do homelab; no PC o `.vbs` do
+  Startup virou `.vbs.disabled`. Sem celular plugado, `instaaddict_status` responde "No phone
+  on adb". Voltar para o PC: rollback no `homelab/README.md`.
 - **Porteiro `instaaddict-gate` (adicionado 2026-12-10):** serviço systemd no host
   (`/opt/instaaddict-gate/gate.py`, só stdlib, `DynamicUser`), em `10.0.2.1:18764`. Repassa
-  tudo para o túnel `10.0.2.1:18765`; com o PC fora, responde sozinho: `initialize`, `ping` e
+  tudo para o túnel `10.0.2.1:18766` (homelab; até 2026-12-10, `18765` do PC); com a ponte fora, responde sozinho: `initialize`, `ping` e
   `tools/list` (última lista que o PC mandou, em `/var/lib/instaaddict-gate/tools.json`, ou
   `tools.seed.json`) e `tools/call` com o aviso de PC offline. Motivo: o Hermes desiste de um
   MCP depois de poucas falhas e não volta sozinho, então cada noite com o PC dormindo sumia

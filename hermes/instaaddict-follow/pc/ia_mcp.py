@@ -30,7 +30,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HOME = Path(os.environ.get("INSTAADDICT_HOME", r"Z:\Apps\InstaAddict"))
-PYTHON = HOME / "runtime" / "python.exe"
+PYTHON = Path(os.environ.get("IA_PYTHON", HOME / "runtime" / "python.exe"))
+# "pc": LDPlayer on the owner's PC (default). "phone": a real Android phone
+# plugged into the homelab, run in Docker (hermes-skill/homelab), screen dark.
+MODE = os.environ.get("IA_MODE", "pc")
+SERVER_NAME = os.environ.get("IA_SERVER_NAME", "instaaddict-pc")
 IA = HOME / "hermes-skill" / "instaaddict-follow" / "scripts" / "ia.py"
 ACCOUNT = os.environ.get("IA_ACCOUNT", "simula.gol")
 STATE_DIR = Path(os.environ.get("IA_MCP_STATE", Path.home() / ".instaaddict-mcp"))
@@ -41,7 +45,14 @@ PORT = int(os.environ.get("IA_MCP_PORT", "8765"))
 TUNNEL_HOST = os.environ.get("IA_TUNNEL_HOST", "iatunnel@49.13.197.250")
 REMOTE_BIND = os.environ.get("IA_TUNNEL_BIND", "10.0.2.1:18765")
 TUNNEL_KEY = Path(os.environ.get("IA_TUNNEL_KEY", Path.home() / ".ssh" / "instaaddict_tunnel_ed25519"))
+KNOWN_HOSTS = os.environ.get("IA_KNOWN_HOSTS", "")
 SSH_CANDIDATES = [r"C:\Program Files\Git\usr\bin\ssh.exe", r"C:\Windows\System32\OpenSSH\ssh.exe"]
+
+if MODE == "phone":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import screen as phone_screen  # noqa: E402
+else:
+    phone_screen = None
 
 MAX_SESSION_FOLLOWS = 30
 MAX_DAILY_FOLLOWS = 60
@@ -52,6 +63,7 @@ LOG_LOCK = threading.Lock()
 JOB_LOCK = threading.Lock()
 JOBS: dict[str, dict] = {}
 CURRENT_JOB: dict | None = None
+PHONE = None  # phone_screen.Phone in phone mode, set in main()
 
 
 def log(event: str, **fields) -> None:
@@ -78,7 +90,14 @@ def ia_env() -> dict:
     return env
 
 
-def run_sync(args: list[str], timeout: int) -> tuple[int, str]:
+def run_sync(args: list[str], timeout: int, screen: bool = False) -> tuple[int, str]:
+    if screen and PHONE:
+        with PHONE.session():
+            return _run_sync(args, timeout)
+    return _run_sync(args, timeout)
+
+
+def _run_sync(args: list[str], timeout: int) -> tuple[int, str]:
     proc = subprocess.run(
         [str(PYTHON), str(IA), *args],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -92,7 +111,7 @@ def run_sync(args: list[str], timeout: int) -> tuple[int, str]:
 def start_job(kind: str, args: list[str], meta: dict) -> dict:
     global CURRENT_JOB
     with JOB_LOCK:
-        if CURRENT_JOB and CURRENT_JOB["status"] == "running":
+        if CURRENT_JOB and CURRENT_JOB["status"] in ("running", "paused"):
             return {"error": "busy", "message": "Another InstaAddict job is running; wait for it.", "job": summary(CURRENT_JOB)}
         job = {
             "id": uuid.uuid4().hex[:12], "kind": kind, "args": args, "meta": meta,
@@ -108,24 +127,39 @@ def start_job(kind: str, args: list[str], meta: dict) -> dict:
 
 def _run_job(job: dict) -> None:
     try:
-        proc = subprocess.Popen(
-            [str(PYTHON), str(IA), *job["args"]],
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace",
-            env=ia_env(), cwd=str(IA.parent),
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        for line in proc.stdout:
-            line = line.rstrip()
-            if line and "pkg_resources" not in line and "UserWarning" not in line:
-                job["lines"].append(line)
-        job["exit_code"] = proc.wait()
+        if PHONE:
+            with PHONE.session():
+                _run_proc(job)
+        else:
+            _run_proc(job)
     except Exception as exc:  # report, never crash the server
         job["lines"].append(f"bridge error: {exc}")
         job["exit_code"] = -1
     job["status"] = "done"
     job["ended"] = time.time()
     log("job_end", job=job["id"], kind=job["kind"], exit_code=job["exit_code"], tail=job["lines"][-12:])
+
+
+def _run_proc(job: dict) -> None:
+    proc = subprocess.Popen(
+        [str(PYTHON), str(IA), *job["args"]],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace",
+        env=ia_env(), cwd=str(IA.parent),
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        start_new_session=os.name == "posix",  # own process group, so the phone watcher can pause it
+    )
+    stop = threading.Event()
+    if PHONE:
+        threading.Thread(target=PHONE.watch, args=(proc, job, stop), daemon=True).start()
+    try:
+        for line in proc.stdout:
+            line = line.rstrip()
+            if line and "pkg_resources" not in line and "UserWarning" not in line:
+                job["lines"].append(line)
+        job["exit_code"] = proc.wait()
+    finally:
+        stop.set()
 
 
 def summary(job: dict, tail: int = 40) -> dict:
@@ -138,8 +172,8 @@ def summary(job: dict, tail: int = 40) -> dict:
 
 
 def busy() -> dict | None:
-    if CURRENT_JOB and CURRENT_JOB["status"] == "running":
-        return {"error": "busy", "message": "A job is running; only instaaddict_job and instaaddict_report work now.", "job": summary(CURRENT_JOB, 10)}
+    if CURRENT_JOB and CURRENT_JOB["status"] in ("running", "paused"):
+        return {"error": "busy", "message": "A job is running (paused while the owner uses the phone)" if CURRENT_JOB["status"] == "paused" else "A job is running; only instaaddict_job and instaaddict_report work now.", "job": summary(CURRENT_JOB, 10)}
     return None
 
 
@@ -172,7 +206,7 @@ def _approval(args: dict) -> str:
 def tool_status(args):
     if (b := busy()):
         return b
-    code, out = run_sync(["device"], timeout=180)
+    code, out = run_sync(["device"], timeout=180, screen=True)
     return {"ready": code == 0, "output": out[-2000:], "follows_today": follows_today(), "daily_cap": MAX_DAILY_FOLLOWS}
 
 
@@ -224,20 +258,24 @@ def tool_job(args):
     job_id = str(args.get("job_id", "")) or (CURRENT_JOB or {}).get("id", "")
     job = JOBS.get(job_id)
     if not job:
-        return {"error": "not_found", "message": "Unknown job_id (jobs are forgotten when the PC bridge restarts)."}
+        return {"error": "not_found", "message": "Unknown job_id (jobs are forgotten when the bridge restarts)."}
     return summary(job, tail=int(args.get("tail", 40)))
 
 
 USERS = {"type": "array", "items": {"type": "string"}, "description": "Instagram usernames without @"}
 APPROVAL = {"type": "string", "description": "The owner's own words approving this exact action, quoted from the chat."}
+STATUS_DESC = {
+    "pc": "Check the Android emulator on the owner's PC: starts LDPlayer if needed, checks Instagram, declines permission prompts. Also returns follows done today. No follows.",
+    "phone": "Check the Android phone plugged into the owner's homelab: wakes it with the panel dark, checks Instagram, declines permission prompts. If it is not ready the output says what the owner must do on the phone. Also returns follows done today. No follows.",
+}
 TOOLS = {
-    "instaaddict_status": (tool_status, "Check the Android emulator on the owner's PC: starts LDPlayer if needed, checks Instagram, declines permission prompts. Also returns follows done today. No follows.", {}, []),
+    "instaaddict_status": (tool_status, STATUS_DESC.get(MODE, STATUS_DESC["pc"]), {}, []),
     "instaaddict_report": (tool_report, "List every account the bot followed for @simula.gol, with date, source and current status (followed/unfollowed). Read only.", {}, []),
     "instaaddict_dry_run": (tool_dry_run, "Start a dry run: visit followers of the source accounts and show who the Brazil filter would follow or skip. Follows nobody. Returns a job_id.", {"sources": {**USERS, "description": "Source accounts whose followers are visited"}, "profiles": {"type": "integer", "minimum": 1, "maximum": 30}}, ["sources"]),
     "instaaddict_follow": (tool_follow, "Start a REAL follow session for @simula.gol: follows Brazilian followers of the source accounts. Only after the owner approved the source and the number in the chat. Max 30 per session, 60 per day. Returns a job_id.", {"sources": USERS, "count": {"type": "integer", "minimum": 1, "maximum": MAX_SESSION_FOLLOWS}, "owner_approval": APPROVAL}, ["sources", "count", "owner_approval"]),
     "instaaddict_check": (tool_check, "Start a check of profiles: opens each one, reads the bio and says FOLLOW or SKIP with the reason (Brazil filter). Changes nothing. Returns a job_id.", {"users": USERS}, ["users"]),
     "instaaddict_unfollow": (tool_unfollow, "Start unfollowing accounts for @simula.gol (they are never followed again). Only after the owner approved these exact accounts. Returns a job_id.", {"users": USERS, "owner_approval": APPROVAL}, ["users", "owner_approval"]),
-    "instaaddict_job": (tool_job, "Status and recent output of a job started by dry_run/follow/check/unfollow. Omit job_id for the latest job. A follow session of 10 takes about 4 minutes.", {"job_id": {"type": "string"}, "tail": {"type": "integer", "minimum": 5, "maximum": 200}}, []),
+    "instaaddict_job": (tool_job, "Status and recent output of a job started by dry_run/follow/check/unfollow. Omit job_id for the latest job. A follow session of 10 takes about 4 minutes. Status paused means the owner is using the phone; it resumes by itself.", {"job_id": {"type": "string"}, "tail": {"type": "integer", "minimum": 5, "maximum": 200}}, []),
 }
 
 
@@ -258,7 +296,7 @@ def call_tool(name: str, args: dict) -> dict:
     except ValueError as exc:
         result, is_error = {"error": "bad_input", "message": str(exc)}, True
     except subprocess.TimeoutExpired:
-        result, is_error = {"error": "timeout", "message": "The PC did not answer in time."}, True
+        result, is_error = {"error": "timeout", "message": "The Android device did not answer in time."}, True
     except Exception as exc:
         result, is_error = {"error": "bridge_error", "message": str(exc)}, True
     return {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, indent=1)}], "isError": is_error}
@@ -276,8 +314,8 @@ def handle_rpc(msg: dict) -> dict | None:
         result = {
             "protocolVersion": asked if asked in PROTOCOL_VERSIONS else "2025-06-18",
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "instaaddict-pc", "version": "1.0.0"},
-            "instructions": "Grows @simula.gol on Instagram from the owner's PC. Real follows and unfollows need the owner's approval in the chat first.",
+            "serverInfo": {"name": SERVER_NAME, "version": "1.1.0"},
+            "instructions": ("Grows @simula.gol on Instagram from an Android phone on the owner's homelab." if MODE == "phone" else "Grows @simula.gol on Instagram from the owner's PC.") + " Real follows and unfollows need the owner's approval in the chat first.",
         }
     elif method == "ping":
         result = {}
@@ -315,7 +353,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self._send(200, {"ok": True, "busy": bool(busy())})
+            body = {"ok": True, "busy": bool(busy()), "mode": MODE}
+            if phone_screen:
+                body.update(phone_screen.device_state())
+            return self._send(200, body)
         self._send(405, {"error": "Use POST /mcp"}, {"Allow": "POST"})
 
     def do_DELETE(self):
@@ -353,6 +394,7 @@ def tunnel_loop(stop: threading.Event) -> None:
         "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
         "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3",
         "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=20",
+        *(["-o", f"UserKnownHostsFile={KNOWN_HOSTS}"] if KNOWN_HOSTS else []),
         "-R", f"{REMOTE_BIND}:127.0.0.1:{PORT}", TUNNEL_HOST,
     ]
     delay = 5
@@ -372,6 +414,9 @@ def main() -> None:
     while not IA.exists():  # the NAS drive may mount after logon
         time.sleep(15)
     Handler.token = load_token()
+    global PHONE
+    if phone_screen:
+        PHONE = phone_screen.Phone(log)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     stop = threading.Event()
     if "--no-tunnel" not in sys.argv:
