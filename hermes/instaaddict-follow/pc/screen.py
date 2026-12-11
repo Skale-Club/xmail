@@ -31,6 +31,7 @@ import subprocess
 import threading
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Callable
 
 ADB = shutil.which("adb") or "adb"
@@ -76,6 +77,100 @@ def device_state() -> dict:
     if rows:
         return {"device": rows[0][1]}
     return {"device": "none"}
+
+
+def adb_out(*args: str, timeout: int = 15) -> str:
+    try:
+        proc = subprocess.run([ADB, *args], capture_output=True, text=True, errors="replace", timeout=timeout)
+        return proc.stdout + proc.stderr
+    except Exception as exc:
+        return str(exc)
+
+
+def connect_wifi(log: Callable[..., None]) -> None:
+    """Reconnect a phone that works over Wi-Fi. Called every few seconds.
+
+    Android 11+ wireless debugging moves to a new port whenever it is turned
+    on again (reboot, Wi-Fi change), so the phone is found by mDNS
+    (_adb-tls-connect._tcp; needs the container on the host network) after it
+    was paired once with `adb pair`. IA_PHONE_ADDR (ip:port, e.g. a fixed
+    5555 after `adb tcpip 5555`) is tried too.
+    """
+    if device_state()["device"] == "ready":
+        return
+    targets = []
+    for line in adb_out("mdns", "services").splitlines():
+        if "_adb-tls-connect._tcp" in line:
+            m = re.search(r"(\d+\.\d+\.\d+\.\d+:\d+)", line)
+            if m:
+                targets.append(m.group(1))
+    for fixed in (saved_addr(), os.environ.get("IA_PHONE_ADDR", "").strip()):
+        if fixed:
+            targets.append(fixed)
+    for target in dict.fromkeys(targets):
+        out = adb_out("connect", target).strip()
+        log("wifi_connect", target=target, result=out[-200:])
+        if device_state()["device"] == "ready":
+            return
+
+
+PRIVATE_ADDR = re.compile(r"^(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}:\d{2,5}$")
+SAVED_ADDR = Path(os.environ.get("IA_MCP_STATE", "/state")) / "phone_addr"
+
+
+def saved_addr() -> str:
+    try:
+        return SAVED_ADDR.read_text(encoding="ascii").strip()
+    except OSError:
+        return ""
+
+
+def connect_phone(address: str, pairing_address: str = "", pairing_code: str = "",
+                  log: Callable[..., None] = lambda *a, **k: None) -> dict:
+    """Connect the phone over Wi-Fi from what its Wireless debugging screen shows.
+
+    address: "IP address & Port" of the Wireless debugging screen.
+    pairing_address + pairing_code: only for a new pairing ("Pair device with
+    pairing code"). After connecting, adbd is moved to the fixed port 5555 and
+    ip:5555 is saved, so the bridge finds the phone again until it reboots.
+    """
+    steps = []
+    for value in filter(None, (address, pairing_address)):
+        if not PRIVATE_ADDR.match(value):
+            raise ValueError(f"{value!r} is not a home network address like 192.168.0.114:43335.")
+    if pairing_code and not re.fullmatch(r"\d{6}", pairing_code):
+        raise ValueError("pairing_code must be the 6 digits shown on the phone.")
+    if pairing_code:
+        if not pairing_address:
+            raise ValueError("pairing_address is required with pairing_code.")
+        steps.append(("pair", adb_out("pair", pairing_address, pairing_code, timeout=30).strip()[-200:]))
+    steps.append(("connect", adb_out("connect", address, timeout=20).strip()[-200:]))
+    ip = address.rsplit(":", 1)[0]
+    fixed = f"{ip}:5555"
+    if any(s == address and st == "device" for s, st in adb_devices()) and address != fixed:
+        steps.append(("tcpip", adb_out("-s", address, "tcpip", "5555", timeout=20).strip()[-200:]))
+        time.sleep(4)
+        steps.append(("connect_5555", adb_out("connect", fixed, timeout=20).strip()[-200:]))
+        adb_out("disconnect", address)
+    state = device_state()
+    if state.get("device") == "ready":
+        SAVED_ADDR.write_text(state["serial"], encoding="ascii")
+    log("connect_phone", address=address, paired=bool(pairing_code), steps=steps, state=state)
+    return {**state, "steps": steps}
+
+
+def keep_connected(log: Callable[..., None], stop: threading.Event, every: int = 20) -> None:
+    last = ""
+    while not stop.is_set():
+        try:
+            connect_wifi(log)
+            state = device_state()["device"]
+            if state != last:
+                log("device_state", state=state)
+                last = state
+        except Exception as exc:  # never kill the bridge
+            log("wifi_loop_error", err=str(exc)[-200:])
+        stop.wait(every)
 
 
 class Phone:

@@ -8,6 +8,9 @@ services:
     image: instaaddict-phone:1
     container_name: instaaddict-phone
     restart: unless-stopped
+    # Host network: adb finds the phone on the LAN by mDNS (wireless debugging
+    # changes port on every reconnect). The bridge and adb listen on 127.0.0.1 only.
+    network_mode: host
     environment:
       TZ: America/New_York  # same clock as the PC: the daily follow cap counts by date
       INSTAADDICT_HOME: /ia
@@ -16,6 +19,8 @@ services:
       IA_PACKAGES: /opt/ia-pkg
       ADB_DIR: /usr/bin
       IA_DEVICE: auto
+      # Optional fixed address of the phone (after `adb tcpip 5555`): 192.168.0.x:5555
+      IA_PHONE_ADDR: "192.168.0.114:5555"
       IA_MCP_STATE: /state
       IA_SERVER_NAME: instaaddict-homelab
       IA_TUNNEL_BIND: 10.0.2.1:18766

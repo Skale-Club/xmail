@@ -262,6 +262,17 @@ def tool_job(args):
     return summary(job, tail=int(args.get("tail", 40)))
 
 
+def tool_connect_phone(args):
+    if (b := busy()):
+        return b
+    return phone_screen.connect_phone(
+        str(args.get("address", "")).strip(),
+        str(args.get("pairing_address", "")).strip(),
+        str(args.get("pairing_code", "")).strip(),
+        log,
+    )
+
+
 USERS = {"type": "array", "items": {"type": "string"}, "description": "Instagram usernames without @"}
 APPROVAL = {"type": "string", "description": "The owner's own words approving this exact action, quoted from the chat."}
 STATUS_DESC = {
@@ -277,6 +288,20 @@ TOOLS = {
     "instaaddict_unfollow": (tool_unfollow, "Start unfollowing accounts for @simula.gol (they are never followed again). Only after the owner approved these exact accounts. Returns a job_id.", {"users": USERS, "owner_approval": APPROVAL}, ["users", "owner_approval"]),
     "instaaddict_job": (tool_job, "Status and recent output of a job started by dry_run/follow/check/unfollow. Omit job_id for the latest job. A follow session of 10 takes about 4 minutes. Status paused means the owner is using the phone; it resumes by itself.", {"job_id": {"type": "string"}, "tail": {"type": "integer", "minimum": 5, "maximum": 200}}, []),
 }
+
+
+if MODE == "phone":
+    TOOLS["instaaddict_connect_phone"] = (
+        tool_connect_phone,
+        "Reconnect the homelab phone over Wi-Fi when instaaddict_status says 'No phone on adb' (phone rebooted or Wi-Fi changed). "
+        "Ask Vanildo to open Settings > Developer options > Wireless debugging on the phone, turn it on and send the 'IP address & Port' shown there; "
+        "pass it as address. Only if the reply says the phone is not paired (or a new phone): he taps 'Pair device with pairing code' and sends that "
+        "window's IP:port and 6-digit code (pairing_address, pairing_code), keeping the window open. Changes nothing on Instagram.",
+        {"address": {"type": "string", "description": "IP:port from the Wireless debugging screen, e.g. 192.168.0.114:33495"},
+         "pairing_address": {"type": "string", "description": "IP:port from the 'Pair device with pairing code' window (new pairing only)"},
+         "pairing_code": {"type": "string", "description": "6-digit code from that window (new pairing only)"}},
+        ["address"],
+    )
 
 
 def tools_list() -> list[dict]:
@@ -421,6 +446,8 @@ def main() -> None:
     stop = threading.Event()
     if "--no-tunnel" not in sys.argv:
         threading.Thread(target=tunnel_loop, args=(stop,), daemon=True).start()
+    if phone_screen:  # phone over Wi-Fi: find it again after reboots or port changes
+        threading.Thread(target=phone_screen.keep_connected, args=(log, stop), daemon=True).start()
     log("server_start", port=PORT, pid=os.getpid())
     try:
         server.serve_forever()

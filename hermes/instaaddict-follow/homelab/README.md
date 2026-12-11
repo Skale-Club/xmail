@@ -50,6 +50,41 @@ itself on the first run, and scrcpy copies its server only while it runs.
 
 `GET /health` on the bridge says `device: none | unauthorized | ready`.
 
+## The phone in use: Wi-Fi, not USB (2026-12-10)
+
+The owner chose Wi-Fi. The phone is a **Samsung Galaxy Note10 (SM-N970F),
+Android 12**, on the charger, at **192.168.0.114** (reserve it in the router;
+the phone must use its device MAC, not the random one, for the reservation).
+
+- Pairing was done once with Wireless debugging ("Pair device with pairing
+  code", `adb pair ip:port code` inside the container). The adb key lives in
+  `/DATA/AppData/instaaddict-phone/android`, so the pairing survives rebuilds.
+- After connecting, `adb tcpip 5555` moves adbd to the fixed port 5555;
+  `IA_PHONE_ADDR=192.168.0.114:5555` (compose) and `state/phone_addr` let the
+  bridge reconnect every 20 s by itself, including after container restarts.
+- **After a phone reboot** the 5555 mode is gone and Wireless debugging comes
+  back on a new random port. mDNS discovery (`adb mdns services`) found nothing
+  on this network, so the bridge cannot find that port alone. Hermes has the
+  tool `instaaddict_connect_phone`: the owner turns Wireless debugging on and
+  sends the "IP address & Port" in Telegram; the tool connects, switches to
+  5555 and saves the address. A new pairing (new phone, keys lost) takes the
+  pairing window's IP:port and 6-digit code too.
+- **Play Protect** held the first install of the uiautomator2 helper apps
+  (`com.github.uiautomator` and `com.github.uiautomator.test`): `pm install`
+  hung with no output while a Play Protect window waited on the phone, and the
+  window closes by itself after a short time. Fix used: the owner turned off
+  "Scan apps with Play Protect" for one minute, both apps installed, he turned
+  it back on. uiautomator2 reinstalls both only when one is missing.
+- Instagram on the phone is in English, as InstaAddict needs.
+- Samsung **Accidental touch protection** (Settings > Display) is OFF: with it on,
+  waking the phone while the top sensor is covered shows a screen that eats every
+  touch, and jobs silently do nothing (seen 2026-12-10 on an unfollow).
+- `ia.py unfollow` waits for the profile's follow button to load (`follow_state`);
+  it used to read "Loading" and report "not followed".
+- Tested: status ready, panel kept dark (`panel_off`), the pause on touch and
+  the resume after lock (`paused_by_owner`, `resumed` in the audit log), and a
+  real follow session from @manafootbr.
+
 ## Cutover from the PC to the phone
 
 **Done 2026-12-10 at the owner's request, before a phone was plugged in**: the

@@ -297,14 +297,27 @@ def cmd_check(args):
         print(f"@{user}: {'FOLLOW' if ok else 'SKIP'} ({why}) | {bio[:90]!r}")
 
 
+def follow_state(d, timeout=20):
+    """Text of the profile's follow button once it has loaded (not 'Loading' or empty)."""
+    deadline = time.time() + timeout
+    state = None
+    while time.time() < deadline:
+        button = d(resourceId=FOLLOW_BUTTON)
+        state = button.get_text() if button.exists else None
+        if state and state.strip().lower() not in ("loading", "..."):
+            return state
+        d.sleep(1)
+    return state
+
+
 def cmd_unfollow(args):
     d = u2_device()
     history_path = account_dir(args.account) / "interacted_users.json"
     history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else {}
     for user in args.users:
         open_profile(d, user)
+        state = follow_state(d)
         button = d(resourceId=FOLLOW_BUTTON)
-        state = button.get_text() if button.exists else None
         if state != "Following":
             print(f"@{user}: not followed (button {state!r}), nothing to do")
             continue
@@ -318,8 +331,7 @@ def cmd_unfollow(args):
         unfollow.click()
         d.sleep(3)
         open_profile(d, user)
-        after = d(resourceId=FOLLOW_BUTTON)
-        now = after.get_text() if after.exists else None
+        now = follow_state(d)
         print(f"@{user}: button now {now!r}")
         if now == "Follow" and user in history:
             history[user]["following_status"] = "unfollowed"
