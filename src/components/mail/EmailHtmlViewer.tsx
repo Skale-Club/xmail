@@ -280,7 +280,7 @@ export function EmailHtmlViewer({ html, plainText, invertColors, expandable = tr
                         <ImageOff className="h-3.5 w-3.5 flex-shrink-0" />
                         Images in this message have been blocked to protect your privacy.
                     </span>
-                    <span className="flex flex-shrink-0 items-center gap-2">
+                    <span className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                         {senderDomain ? (
                             <>
                                 <button
@@ -293,7 +293,7 @@ export function EmailHtmlViewer({ html, plainText, invertColors, expandable = tr
                                 <button
                                     type="button"
                                     onClick={handleAlwaysShow}
-                                    className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                                    className="max-w-full break-words rounded-md bg-primary px-2.5 py-1 text-left text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                                 >
                                     Always show images from {senderDomain}
                                 </button>

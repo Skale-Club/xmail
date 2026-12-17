@@ -56,8 +56,10 @@ export function EmailMessageHeader({
     const ArchiveActionIcon = archiveIcon === 'inbox' ? Inbox : Archive
 
     return (
-        <div className={cn(`grid items-center gap-x-3 pt-1.5 pb-4 border-b border-border mb-3 ${
-            hasActions ? 'grid-cols-[auto,minmax(0,1fr),auto,auto]' : 'grid-cols-[auto,minmax(0,1fr),auto]'
+        // On phones the six action buttons plus a fixed-width date are wider than the screen, which
+        // pushed the whole message sideways. Below `sm` the actions take their own row instead.
+        <div className={cn(`grid min-w-0 items-center gap-x-3 pt-1.5 pb-4 border-b border-border mb-3 grid-cols-[auto,minmax(0,1fr),auto] ${
+            hasActions ? 'sm:grid-cols-[auto,minmax(0,1fr),auto,auto]' : ''
         }`, className)}>
             <div
                 className={`w-7 h-7 rounded-full ${avatarColor} flex items-center justify-center text-white font-medium text-xs flex-shrink-0`}
@@ -74,7 +76,7 @@ export function EmailMessageHeader({
                 </p>
             </div>
             {hasActions && (
-                <div className="flex items-center gap-1 self-center">
+                <div className="order-last col-span-full -ml-2 mt-2 flex flex-wrap items-center gap-1 self-center sm:order-none sm:col-span-1 sm:ml-0 sm:mt-0">
                     {onToggleRead && (
                         <button
                             type="button"
@@ -152,7 +154,7 @@ export function EmailMessageHeader({
                     )}
                 </div>
             )}
-            <p className="w-[10.5rem] whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground flex-shrink-0 self-center">
+            <p className="w-auto sm:w-[10.5rem] whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground flex-shrink-0 self-center">
                 {date.toLocaleString()}
             </p>
         </div>
