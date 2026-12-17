@@ -1,7 +1,12 @@
 import { Archive, Inbox, Mail, MailOpen, ShieldAlert, Star, Trash2, Contrast } from 'lucide-react'
 import { cn, getAvatarColor, getInitials } from '../../lib/utils'
 import { SenderAuthBadge } from './SenderAuthBadge'
+import { useElementWidth } from '../../hooks/useElementWidth'
 import type { SenderAuthStatus } from '../../lib/mail-auth-status'
+
+/** Below this header width the actions get a row of their own: avatar, a readable sender name,
+ *  six action buttons and the fixed-width date need about this much on one line. */
+const INLINE_ACTIONS_MIN_WIDTH = 608
 
 interface EmailParticipant {
     name?: string | null
@@ -54,12 +59,16 @@ export function EmailMessageHeader({
     const recipientLabel = to.map((recipient) => recipient.name || recipient.email).join(', ')
     const hasActions = Boolean(onToggleRead || onArchive || onSpam || onDelete || onStar || onToggleInvertColors)
     const ArchiveActionIcon = archiveIcon === 'inbox' ? Inbox : Archive
+    const [headerRef, headerWidth] = useElementWidth<HTMLDivElement>()
+    const inlineActions = hasActions && headerWidth >= INLINE_ACTIONS_MIN_WIDTH
 
     return (
-        // On phones the six action buttons plus a fixed-width date are wider than the screen, which
-        // pushed the whole message sideways. Below `sm` the actions take their own row instead.
-        <div className={cn(`grid min-w-0 items-center gap-x-3 pt-1.5 pb-4 border-b border-border mb-3 grid-cols-[auto,minmax(0,1fr),auto] ${
-            hasActions ? 'sm:grid-cols-[auto,minmax(0,1fr),auto,auto]' : ''
+        // When the six action buttons plus the fixed-width date do not fit next to the sender, the
+        // actions take their own row, always on one line. This follows the header's own width, not
+        // the window's: a narrow reading pane in a wide window used to squeeze the sender name to
+        // nothing and wrap the icons onto two lines.
+        <div ref={headerRef} className={cn(`grid min-w-0 items-center gap-x-3 pt-1.5 pb-4 border-b border-border mb-3 ${
+            inlineActions ? 'grid-cols-[auto,minmax(0,1fr),auto,auto]' : 'grid-cols-[auto,minmax(0,1fr),auto]'
         }`, className)}>
             <div
                 className={`w-7 h-7 rounded-full ${avatarColor} flex items-center justify-center text-white font-medium text-xs flex-shrink-0`}
@@ -76,7 +85,7 @@ export function EmailMessageHeader({
                 </p>
             </div>
             {hasActions && (
-                <div className="order-last col-span-full -ml-2 mt-2 flex flex-wrap items-center gap-1 self-center sm:order-none sm:col-span-1 sm:ml-0 sm:mt-0">
+                <div className={cn('flex flex-nowrap items-center gap-1 self-center', inlineActions ? '' : 'order-last col-span-full -ml-2 mt-2 overflow-x-auto')}>
                     {onToggleRead && (
                         <button
                             type="button"
@@ -154,7 +163,7 @@ export function EmailMessageHeader({
                     )}
                 </div>
             )}
-            <p className="w-auto sm:w-[10.5rem] whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground flex-shrink-0 self-center">
+            <p className={`${inlineActions ? 'w-[10.5rem]' : 'w-auto'} whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground flex-shrink-0 self-center`}>
                 {date.toLocaleString()}
             </p>
         </div>

@@ -92,7 +92,7 @@ function buildEmailDoc(html: string, showQuoted: boolean, surface: EmailSurface,
     img { max-width: 100%; height: auto; }
     a { color: ${style.link}; }
     pre, code { white-space: pre-wrap; word-wrap: break-word; }
-    table { max-width: 100%; border-collapse: collapse; }
+    table { border-collapse: collapse; }
     blockquote {
         margin: 8px 0;
         padding: 4px 12px;
@@ -116,6 +116,26 @@ function resolveSurface(hasOwnColors: boolean, isDarkTheme: boolean, invert: boo
     const base: EmailSurface = hasOwnColors ? 'paper' : 'theme'
     if (!invert) return base
     return base === 'theme' && isDarkTheme ? 'paper' : 'inverted'
+}
+
+/**
+ * Shrinks a message that is wider than the pane so the whole design fits, the way phone mail apps
+ * do. Newsletters are built as fixed 600–700px tables; `max-width: 100%` cannot help them, so
+ * without this a narrow reading pane cut the right side off. (Tables are not clamped with
+ * `max-width` either: that squeezed fixed designs out of shape instead of scaling them.) The natural
+ * width is measured with the zoom cleared, so the scale follows the pane both ways. Below
+ * MIN_FIT_SCALE the text would be unreadable, so a very wide message scrolls sideways instead.
+ */
+const MIN_FIT_SCALE = 0.4
+
+export function fitToWidth(doc: Document, availableWidth: number): number {
+    const root = doc.documentElement
+    root.style.removeProperty('zoom')
+    const naturalWidth = root.scrollWidth
+    if (availableWidth <= 0 || naturalWidth <= availableWidth + 1) return 1
+    const scale = Math.max(availableWidth / naturalWidth, MIN_FIT_SCALE)
+    root.style.setProperty('zoom', String(scale))
+    return scale
 }
 
 /**
@@ -184,16 +204,31 @@ export function EmailHtmlViewer({ html, plainText, invertColors, expandable = tr
         const iframe = iframeRef.current
         if (!iframe || !srcdoc) return
 
+        let disconnect = () => {}
         const handleLoad = () => {
+            disconnect()
             const doc = iframe.contentDocument || iframe.contentWindow?.document
             if (!doc) return
 
             const resize = () => {
-                if (doc.body) {
-                    const newHeight = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight, 100)
-                    setHeight(newHeight + 20)
-                }
+                if (!doc.body) return
+                fitToWidth(doc, iframe.clientWidth)
+                // Measured on the root, which carries the zoom, so these are already scaled. The body's
+                // own scrollHeight is not (it reports unzoomed units) and would leave a blank tail.
+                const root = doc.documentElement
+                const newHeight = Math.ceil(Math.max(root.scrollHeight, root.getBoundingClientRect().height, doc.body.getBoundingClientRect().height, 100))
+                setHeight(newHeight + 20)
             }
+
+            // The pane can be resized (or the window), and a fixed-width newsletter must shrink with it.
+            let lastWidth = iframe.clientWidth
+            const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+                if (iframe.clientWidth === lastWidth) return
+                lastWidth = iframe.clientWidth
+                resize()
+            })
+            observer?.observe(iframe)
+            disconnect = () => observer?.disconnect()
 
             // Resize after images load
             const images = doc.querySelectorAll('img')
@@ -242,7 +277,10 @@ export function EmailHtmlViewer({ html, plainText, invertColors, expandable = tr
         }
 
         iframe.addEventListener('load', handleLoad)
-        return () => iframe.removeEventListener('load', handleLoad)
+        return () => {
+            iframe.removeEventListener('load', handleLoad)
+            disconnect()
+        }
     }, [srcdoc, onMailto])
 
     if (isLoading) {

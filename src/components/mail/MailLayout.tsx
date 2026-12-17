@@ -6,6 +6,7 @@ import { useGoToShortcuts, useKeyboardShortcutHelp } from '../../hooks/useKeyboa
 import { FOCUS_MAILBOX_SEARCH_EVENT } from './mailbox-navigation'
 import { findFolderByKind } from './folder-lookup'
 import { useSidebarCollapsed } from './sidebar-collapse'
+import { SidebarResizeHandle, useSidebarWidth } from './SidebarResizeHandle'
 import { AppLogo } from '../AppLogo'
 import { ModeToggle } from '../mode-toggle'
 import { DeployFooter } from '../DeployFooter'
@@ -276,6 +277,7 @@ function MailLayoutFrame({ children }: MailLayoutProps) {
     const [location, navigate] = useLocation()
     const [sidebarOpen, setSidebarOpen] = React.useState(false)
     const [isCollapsed, setIsCollapsed] = useSidebarCollapsed()
+    const sidebarWidth = useSidebarWidth()
     const [searchOpen, setSearchOpen] = React.useState(false)
     const [searchQuery, setSearchQuery] = React.useState('')
 
@@ -324,8 +326,19 @@ function MailLayoutFrame({ children }: MailLayoutProps) {
 
             <div className="flex h-screen">
                 {!isMobile && (
-                    <aside id="mail-sidebar-navigation" className={`${isCollapsed ? 'w-[72px]' : 'w-72'} shrink-0 h-full bg-card border-r border-border flex flex-col transition-all duration-300 ease-in-out`}>
+                    <aside
+                        id="mail-sidebar-navigation"
+                        style={isCollapsed ? undefined : { width: sidebarWidth.width }}
+                        className={`${isCollapsed ? 'w-[72px]' : ''} relative shrink-0 h-full bg-card border-r border-border flex flex-col ${sidebarWidth.dragging ? '' : 'transition-all duration-300 ease-in-out'}`}
+                    >
                         <SidebarContent isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} isMobile={isMobile} location={location} branding={branding} closeSidebar={closeSidebar} openCompose={openCompose} />
+                        {!isCollapsed && (
+                            <SidebarResizeHandle
+                                width={sidebarWidth.width}
+                                onWidthChange={sidebarWidth.setWidth}
+                                onDraggingChange={sidebarWidth.setDragging}
+                            />
+                        )}
                     </aside>
                 )}
 

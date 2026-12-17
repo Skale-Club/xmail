@@ -559,9 +559,16 @@ router.delete('/:mailboxId/messages/:messageId', async (req: Request, res: Respo
             return res.status(401).json({ error: 'Unauthorized' })
         }
 
+        // Each refusal is logged: the webmail removes the row optimistically, so a refused delete
+        // used to leave no trace anywhere (4xx answers are not logged by default).
+        const refuse = (status: number, error: string) => {
+            console.warn(`[mail.delete] refused ${status} "${error}" mailbox=${mailboxId} message=${messageId} user=${userId}`)
+            return res.status(status).json({ error })
+        }
+
         const mailbox = await checkUserMailboxAccess(userId, mailboxId)
         if (!mailbox) {
-            return res.status(404).json({ error: 'Mailbox not found' })
+            return refuse(404, 'Mailbox not found')
         }
 
         const message = await db.query.mailMessages.findFirst({
@@ -572,7 +579,7 @@ router.delete('/:mailboxId/messages/:messageId', async (req: Request, res: Respo
         })
 
         if (!message) {
-            return res.status(404).json({ error: 'Message not found' })
+            return refuse(404, 'Message not found')
         }
 
         const currentFolder = await db.query.mailFolders.findFirst({
@@ -587,7 +594,7 @@ router.delete('/:mailboxId/messages/:messageId', async (req: Request, res: Respo
 
         const trashFolder = await resolveTrashFolder(mailboxId, mailbox.isNative)
         if (!trashFolder) {
-            return res.status(400).json({ error: 'Trash folder is not available for this mailbox' })
+            return refuse(400, 'Trash folder is not available for this mailbox')
         }
 
         // Update DB first so the UI stays consistent, then move on remote in background

@@ -4,6 +4,7 @@ import { mailApi, Message, SendEmailPayload, SaveDraftPayload, MessageListRespon
 import { useMailbox } from './useMailbox'
 import { useAuth } from './useAuth'
 import { useMailboxEvents, type MailboxChangeBatch } from './useMailboxEvents'
+import { toast } from '../components/ui/toaster'
 
 // The API is rate limited per IP (500 requests / 15 min), so polling is deliberately cheap:
 //  - the open folder asks for ONLY its first page every 30s and refetches the loaded pages
@@ -381,13 +382,25 @@ export function useUpdateMessage() {
 
             return { snapshots }
         },
-        onError: (_error, _variables, context) => {
+        onError: (error, _variables, context) => {
+            reportMessageMutationError(error)
             if (context?.snapshots) {
                 restoreMessageQuerySnapshots(queryClient, context.snapshots)
             }
         },
         onSettled: () => settleMessageMutation(queryClient),
     })
+}
+
+/**
+ * Message changes are applied on screen before the server answers. When the server refuses, the
+ * snapshot is restored, and this says so: without it the email silently came back (after the
+ * "moved to trash" toast had already shown), which read as a delete button that does nothing.
+ * The one-toast-at-a-time toaster makes this replace the optimistic success toast.
+ */
+function reportMessageMutationError(error: unknown) {
+    const reason = error instanceof Error && error.message ? error.message : undefined
+    toast({ title: 'The change did not go through', description: reason, variant: 'destructive' })
 }
 
 export function useDeleteMessage() {
@@ -413,7 +426,8 @@ export function useDeleteMessage() {
 
             return { snapshots }
         },
-        onError: (_error, _variables, context) => {
+        onError: (error, _variables, context) => {
+            reportMessageMutationError(error)
             if (context?.snapshots) {
                 restoreMessageQuerySnapshots(queryClient, context.snapshots)
             }
@@ -445,7 +459,8 @@ export function useArchiveMessage() {
 
             return { snapshots }
         },
-        onError: (_error, _variables, context) => {
+        onError: (error, _variables, context) => {
+            reportMessageMutationError(error)
             if (context?.snapshots) {
                 restoreMessageQuerySnapshots(queryClient, context.snapshots)
             }
@@ -484,7 +499,8 @@ export function useSpamMessage() {
 
             return { snapshots }
         },
-        onError: (_error, _variables, context) => {
+        onError: (error, _variables, context) => {
+            reportMessageMutationError(error)
             if (context?.snapshots) {
                 restoreMessageQuerySnapshots(queryClient, context.snapshots)
             }
@@ -516,7 +532,8 @@ export function useRestoreMessage() {
 
             return { snapshots }
         },
-        onError: (_error, _variables, context) => {
+        onError: (error, _variables, context) => {
+            reportMessageMutationError(error)
             if (context?.snapshots) {
                 restoreMessageQuerySnapshots(queryClient, context.snapshots)
             }
@@ -554,7 +571,8 @@ export function useMoveMessage() {
 
             return { snapshots }
         },
-        onError: (_error, _variables, context) => {
+        onError: (error, _variables, context) => {
+            reportMessageMutationError(error)
             if (context?.snapshots) {
                 restoreMessageQuerySnapshots(queryClient, context.snapshots)
             }
@@ -615,7 +633,8 @@ export function useBatchUpdate() {
 
             return { snapshots }
         },
-        onError: (_error, _variables, context) => {
+        onError: (error, _variables, context) => {
+            reportMessageMutationError(error)
             if (context?.snapshots) {
                 restoreMessageQuerySnapshots(queryClient, context.snapshots)
             }
