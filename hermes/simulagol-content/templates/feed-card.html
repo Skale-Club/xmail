@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!--
+  SimulaGol feed card, 1080x1350 (4:5). Copy this file per post, edit the marked parts,
+  then: node tools/render.js <copy>.html out <name>
+  Reading order: eyebrow -> title -> line -> screenshot -> logo/site.
+  Everything with information stays inside x 74..1006 (the .safe column below does that).
+  Decorative pieces carry data-decor.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,700&display=block" rel="stylesheet">
+<style>
+  :root { --ink:#0b1729; --blue:#15365b; --white:#f1f4f9; --muted:#b8cbe3; --yellow:#f5c400; --line:#395675; }
+  * { box-sizing: border-box; }
+  html, body { width:1080px; height:1350px; margin:0; overflow:hidden; }
+  body { background:var(--ink); color:var(--white); font:600 38px/1.15 'Barlow Condensed', sans-serif; position:relative; }
+  .bg { position:absolute; inset:0;
+    background: radial-gradient(ellipse 90% 55% at 50% 8%, rgba(255,255,255,.10), transparent 60%),
+                linear-gradient(180deg, #102440 0%, var(--ink) 55%, #08111f 100%); }
+  /* Fine pitch-inspired lines: decoration only, never over text or faces. */
+  .pitch { position:absolute; inset:0; }
+  .safe { position:absolute; left:74px; right:74px; top:72px; bottom:64px; display:flex; flex-direction:column; align-items:center; }
+  .eyebrow { color:var(--muted); font-size:27px; letter-spacing:.16em; text-transform:uppercase; text-align:center; }
+  h1 { margin:10px 0 0; font:700 84px/0.98 'Barlow Condensed', sans-serif; text-transform:uppercase; text-align:center; }
+  h1 em { color:var(--yellow); font-style:normal; }
+  .sub { margin-top:14px; color:var(--muted); font-size:36px; text-align:center; max-width:860px; }
+  .shot { margin-top:34px; flex:1; min-height:0; display:flex; align-items:flex-start; justify-content:center; }
+  /* Phone screenshot: rounded like a screen, no decorative frame around it. */
+  .shot img { height:100%; max-width:100%; object-fit:contain; border-radius:28px; box-shadow:0 18px 60px rgba(0,0,0,.45); }
+  .sign { margin-top:26px; display:flex; align-items:center; gap:18px; }
+  .sign img { height:64px; }
+  .sign span { color:var(--muted); font-size:30px; letter-spacing:.06em; }
+  .sep { width:1px; height:34px; background:var(--line); position:relative; }
+  .sep::after { content:''; position:absolute; left:-1px; top:12px; width:3px; height:10px; background:var(--yellow); }
+</style>
+</head>
+<body>
+  <div class="bg" data-decor></div>
+  <svg class="pitch" data-decor width="1080" height="1350" viewBox="0 0 1080 1350" fill="none" stroke="#395675" stroke-width="2" opacity=".55">
+    <path d="M-40 1180 C 260 1040, 820 1040, 1120 1180"/>
+    <path d="M980 -20 L 1120 260"/>
+  </svg>
+
+  <main class="safe">
+    <!-- EDIT: eyebrow (competition, round, or post type) -->
+    <div class="eyebrow">BR League · Rodada 5</div>
+    <!-- EDIT: title, 2 lines max; <em> marks the yellow word -->
+    <h1>Dia de <em>jogo</em><br>no SimulaGol</h1>
+    <!-- EDIT: one supporting sentence -->
+    <p class="sub">Uma frase curta que diz o que o leitor ganha com o post.</p>
+    <!-- EDIT: screenshot made with tools/shot.js (absolute path or file name next to this html) -->
+    <figure class="shot"><img src="shot.png" alt="Tela do jogo"></figure>
+    <div class="sign">
+      <img src="https://simulagol.com/assets/brand-logo-640.webp" alt="SimulaGol">
+      <div class="sep"></div>
+      <span>simulagol.com</span>
+    </div>
+  </main>
+</body>
+</html>

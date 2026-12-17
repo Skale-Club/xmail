@@ -285,6 +285,35 @@ Nada de Instagram roda no servidor.
   (+ `systemctl reload ssh`), `userdel iatunnel`, `/etc/ssh/authorized_keys/iatunnel`; no PC,
   apagar o `.vbs` do Startup e encerrar o `python.exe` da ponte pelo PID.
 
+## SimulaGol: o jogo por dentro (adicionado 2026-12-10)
+
+- **Lab (dados de mentira, sem login):** skill `skale-club/simulagol-lab`
+  (`/opt/data/skills/skale-club/simulagol-lab/SKILL.md`, versionada em `hermes/simulagol-lab/`).
+  Mostra todas as telas em https://lab.simula-gol.pages.dev para prints e entendimento.
+- **MCP `simulagol` (dados reais, só leitura):** `url: https://api.simulagol.com/mcp`, `auth: oauth`,
+  `oauth.scope` com 21 escopos `sg:*:read`, `redirect_port: 53682`. Conectado à conta do Vanildo
+  (Vanildinho, Skale Club); 20 tools de leitura, nenhuma de escrita.
+- **Login não é `hermes mcp login`.** A biblioteca MCP do Hermes ignora `oauth.scope` e pede todos os
+  escopos que o servidor anuncia (inclusive escrita). Use o script, que pede só os escopos de leitura do
+  `config.yaml` e grava os tokens em `/opt/data/mcp-tokens/simulagol*.json`:
+  `ssh -t root@49.13.197.250 "docker exec -it -u hermes -w /opt/data -e HOME=/opt/data hermes /opt/hermes/.venv/bin/python /opt/data/scripts/simulagol-mcp-connect.py"`.
+  O Vanildo abre o link logado no jogo, aprova e cola de volta o endereço `http://127.0.0.1:53682/...`
+  (a página não carrega, é esperado). Depois `docker restart hermes` no host. Fonte: `hermes/simulagol-mcp/connect_readonly.py`.
+- **Validade:** sem vencimento. O jogo dá 30 dias por padrão; a pedido do Vanildo (2026-12-10) a permissão
+  do Hermes (grant `0285ccf7-…`) e o refresh token ativo foram levados para 2100-01-01 direto no banco de
+  produção, e cada refresh novo herda essa data. Um login novo pelo script volta aos 30 dias e precisa do
+  mesmo ajuste. O Vanildo pode revogar quando quiser em Configurações > conexões MCP no jogo.
+- **Skill `skale-club/simulagol-content` (posts do Instagram):** do jogo ao rascunho no Xareable. Lê o MCP
+  e o site público, captura telas do lab (`tools/shot.js`, esconde o selo LAB e fecha as dicas do assistente),
+  monta a arte 1080x1350 no `templates/feed-card.html`, renderiza e checa a área segura do grid
+  (`tools/render.js`: x 74..1006, gera `-grid.png`), sobe com `upload_artwork` e salva com `save_draft`.
+  Nunca publica. Pasta de trabalho: `/opt/data/simulagol-post/` (Playwright do Node, browsers em
+  `/opt/data/.cache/ms-playwright`). Fonte versionada em `hermes/simulagol-content/`.
+- **Servidor do jogo:** aceita retorno em `http://127.0.0.1`/`http://[::1]` em produção desde o
+  release `20261210-mcp-loopback` (SimulaGol SGOL-J-1051).
+- **Remover:** tirar `simulagol` de `mcp_servers`, apagar `/opt/data/mcp-tokens/simulagol*`, reiniciar,
+  e revogar a conexão no jogo. Backup da config antes da mudança: `/opt/data/config.yaml.bak-pre-simulagol-mcp-*`.
+
 ## Operação
 
 ```bash
@@ -319,6 +348,13 @@ docker exec hermes hermes fallback list          # ver a cadeia
 ### Adicionar um canal (ex.: novo allowlist / token)
 
 Edite `/opt/hermes/hermes.env` e `docker compose up -d --force-recreate`.
+
+**Liberar um grupo do Telegram:** os chats que o gateway atende ficam em
+`telegram.allowed_chats` no `/opt/data/config.yaml` (lista separada por vírgula, com os
+ids de usuário e os ids de grupo, negativos). Faça backup, acrescente o id ao fim da linha
+e reinicie pelo host (`docker restart hermes`). Em 2026-12-09:
+`5209892068,8664810189,-5433207263,-5265942843,-5496280561,-1004308465987,-1005753957713`.
+O bot precisa estar no grupo (como admin, para ler as mensagens).
 
 ## ⚠️ Gotchas (aprendidos no deploy)
 
