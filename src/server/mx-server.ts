@@ -25,6 +25,7 @@ import { processInboundEmail, deliverViaRoutes } from './lib/route-matcher'
 import { getMailTLSOptions } from './lib/mail-tls'
 import { emitFolderChange } from './lib/mail-events'
 import { allocateNextUid, recomputeFolderCounts } from './lib/folder-counts'
+import { notifyNewInboxMessage } from './lib/web-push'
 import { verifyInbound, sealWithAuthHeader } from './lib/mail-auth'
 import {
     checkConnectRate,
@@ -123,7 +124,7 @@ async function storeInbound(
     const attachmentGroupId = randomUUID()
     const storedAttachments = await persistInboundAttachments(mailboxId, attachmentGroupId, parsed.attachments, '[MX]')
 
-    await db.insert(mailMessages).values({
+    const inserted = await db.insert(mailMessages).values({
         mailboxId,
         folderId: folder.id,
         messageId,
@@ -149,10 +150,26 @@ async function storeInbound(
         remoteUid: assignedUid,
         remoteDate: parsed.date,
         receivedAt: parsed.date || new Date(),
-    }).onConflictDoNothing()
+    }).onConflictDoNothing().returning({ id: mailMessages.id })
 
     await recomputeFolderCounts(folder.id)
     emitFolderChange({ folderId: folder.id, mailboxId, kind: 'new' })
+
+    // Phone notification (Web Push) for new INBOX mail only: never for spam, and never for a row
+    // the unique index dropped as a duplicate. Fire and forget: push must not delay or fail delivery.
+    const insertedId = inserted[0]?.id
+    if (targetType === 'inbox' && insertedId) {
+        void notifyNewInboxMessage({
+            mailboxId,
+            id: insertedId,
+            fromName: parsed.from.name,
+            fromAddress: parsed.from.address,
+            subject: parsed.subject,
+            messageId,
+            inReplyTo: parsed.inReplyTo,
+            references: parsed.references,
+        })
+    }
 }
 
 export function createMXServer() {

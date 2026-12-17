@@ -20,6 +20,7 @@ import { getMailTLSOptions } from './lib/mail-tls'
 import { isIpLocked, recordAuthFailure, clearAuthFailures } from './lib/auth-throttle'
 import { emitFolderChange } from './lib/mail-events'
 import { allocateNextUid, recomputeFolderCounts } from './lib/folder-counts'
+import { notifyNewInboxMessage } from './lib/web-push'
 import { getDkimConfigForEmail, toNodemailerDkim } from './lib/dkim'
 import { shouldSkipOwnDkimForRelay } from './lib/relay-dkim-policy'
 import { describeOutbound, describeSendFailure, isRelayConfigured, sendOutbound } from './lib/outbound-transport'
@@ -105,7 +106,7 @@ async function storeMessage(
     const attachmentGroupId = randomUUID()
     const storedAttachments = await persistSubmissionAttachments(mailboxId, attachmentGroupId, parsed.attachments)
 
-    await db.insert(mailMessages).values({
+    const inserted = await db.insert(mailMessages).values({
         mailboxId,
         folderId: folder.id,
         messageId,
@@ -128,10 +129,25 @@ async function storeMessage(
         remoteUid: assignedUid,
         remoteDate: parsed.date,
         receivedAt: parsed.date || new Date(),
-    }).onConflictDoNothing()
+    }).onConflictDoNothing().returning({ id: mailMessages.id })
 
     await recomputeFolderCounts(folder.id)
     emitFolderChange({ folderId: folder.id, mailboxId, kind: 'new' })
+
+    // Local delivery into another user's INBOX notifies their phone (Web Push), fire and forget.
+    const insertedId = inserted[0]?.id
+    if (folderType === 'inbox' && !isRead && insertedId) {
+        void notifyNewInboxMessage({
+            mailboxId,
+            id: insertedId,
+            fromName: parsed.from.name,
+            fromAddress: parsed.from.address,
+            subject: parsed.subject,
+            messageId,
+            inReplyTo: parsed.inReplyTo,
+            references: parsed.references,
+        })
+    }
 }
 
 // Relay outbound email through configured SMTP relay or direct

@@ -44,6 +44,17 @@ function sameMailbox(a: Mailbox, b: Mailbox): boolean {
     return JSON.stringify(a) === JSON.stringify(b)
 }
 
+/** Reads `?mailbox=<id>` (set by push notifications) and removes it from the address bar. */
+export function takeRequestedMailboxId(): string | null {
+    if (typeof window === 'undefined') return null
+    const url = new URL(window.location.href)
+    const requested = url.searchParams.get('mailbox')
+    if (!requested) return null
+    url.searchParams.delete('mailbox')
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    return requested
+}
+
 const MailboxContext = React.createContext<MailboxContextType | undefined>(undefined)
 
 export function MailboxProvider({ children }: { children: React.ReactNode }) {
@@ -69,7 +80,12 @@ export function MailboxProvider({ children }: { children: React.ReactNode }) {
             const data = await apiFetch<{ mailboxes: Mailbox[] }>('/api/mail/mailboxes')
             const fetchedMailboxes = data.mailboxes || []
 
-            const savedId = localStorage.getItem(storageKey)
+            // A new-mail notification opens `...?mailbox=<id>`: select that mailbox once, then drop
+            // the parameter so later background refreshes go back to the saved choice.
+            const requestedId = takeRequestedMailboxId()
+            const savedId = (requestedId && fetchedMailboxes.some((m: Mailbox) => m.id === requestedId))
+                ? requestedId
+                : localStorage.getItem(storageKey)
             const legacySavedId = localStorage.getItem(APP_CONSTANTS.STORAGE.SELECTED_MAILBOX_KEY)
             const saved = savedId ? fetchedMailboxes.find((m: Mailbox) => m.id === savedId) : null
             const legacySaved = !saved && legacySavedId

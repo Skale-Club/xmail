@@ -2,6 +2,8 @@ import { Bell, X, AlertTriangle, Mail, Info } from 'lucide-react'
 import { useNotifications, useUnreadCount, useMarkAsRead, useMarkAllAsRead, useDeleteNotification, UserNotification } from '../../hooks/useNotifications'
 import { cn } from '../../lib/utils'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/dropdown-menu'
+import { usePushNotifications } from '../../hooks/usePushNotifications'
+import { PushNotificationsSection } from './PushNotificationsSection'
 
 function getNotificationIcon(type: string) {
     switch (type) {
@@ -76,6 +78,8 @@ export function NotificationBell() {
     const markAsRead = useMarkAsRead()
     const markAllAsRead = useMarkAllAsRead()
     const deleteNotification = useDeleteNotification()
+    // Mounted with the bell (not the menu) so an existing subscription is re-synced on every open.
+    const push = usePushNotifications()
 
     const unreadCount = unreadData?.unreadCount || 0
     const notifications = notificationsData?.data || []
@@ -93,7 +97,7 @@ export function NotificationBell() {
                     )}
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80 max-h-96 p-0 overflow-hidden">
+            <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-1rem)] max-h-[min(32rem,calc(100dvh-5rem))] p-0 overflow-y-auto">
                 <div className="flex items-center justify-between p-3 border-b border-border">
                     <h3 className="font-semibold text-sm">Notifications</h3>
                     {unreadCount > 0 && (
@@ -107,7 +111,7 @@ export function NotificationBell() {
                     )}
                 </div>
 
-                <div className="overflow-y-auto max-h-80">
+                <div className="overflow-y-auto max-h-72">
                     {isLoading ? (
                         <div className="p-4 text-center text-muted-foreground text-sm">
                             Loading...
@@ -127,6 +131,15 @@ export function NotificationBell() {
                         ))
                     )}
                 </div>
+
+                <PushNotificationsSection
+                    status={push.status}
+                    busy={push.busy}
+                    error={push.error}
+                    onEnable={() => { void push.enable() }}
+                    onDisable={() => { void push.disable() }}
+                    onSendTest={push.sendTest}
+                />
             </DropdownMenuContent>
         </DropdownMenu>
     )

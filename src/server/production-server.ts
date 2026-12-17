@@ -50,6 +50,7 @@ import unsubscribeRoutes from './routes/outreach/unsubscribe'
 import outlookRoutes from './routes/outlook'
 import mailRoutes from './routes/mail'
 import notificationRoutes from './routes/notifications'
+import pushRoutes from './routes/push'
 import autodiscoverRoutes from './routes/autodiscover'
 import { createProvisioningRouter } from './routes/provisioning'
 import { createDrizzleProvisioningStore, loadProvisioningConfigFromDb, startMicrositeProtectedDomainRefresh } from './lib/microsite-provisioning-store'
@@ -382,6 +383,7 @@ app.use('/api/outlook', outlookRoutes)
 app.use('/api/mail/mailboxes/test-connection', testConnectionLimiter)
 app.use('/api/mail', mailRoutes)
 app.use('/api/notifications', notificationRoutes)
+app.use('/api/push', pushRoutes)
 
 // Mail client autodiscovery — Thunderbird/Outlook use paths outside /api,
 // so mounted on root. Apple .mobileconfig is under /api/system/mail-config/.

@@ -102,6 +102,8 @@ export default defineConfig(({ mode, command, isPreview }) => {
                     // navigations from the network so a deploy cannot leave an open browser
                     // pinned to an old index.html and its old lazy chunks.
                     globPatterns: ['**/*.{js,css,svg,woff2}'],
+                    // Web Push handlers (push + notificationclick) for new-mail notifications.
+                    importScripts: ['/push-sw.js'],
                     navigateFallback: null,
                     // Drop precaches from prior builds so old chunk hashes
                     // can't be served after a deploy. Combined with
