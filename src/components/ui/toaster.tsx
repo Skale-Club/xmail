@@ -44,7 +44,9 @@ export function toast(input: ToastInput | string) {
             ? { id: createToastId(), title: input, variant: 'default' }
             : { id: createToastId(), variant: 'default', ...input }
 
-    toastState = [...toastState, nextToast]
+    // One toast at a time: a new one replaces whatever is showing, so deleting ten emails in a row
+    // shows one "moved to trash" instead of a growing stack. The old toast's timer only removes its own id.
+    toastState = [nextToast]
     emit()
 
     window.setTimeout(() => removeToast(nextToast.id), 5000)
