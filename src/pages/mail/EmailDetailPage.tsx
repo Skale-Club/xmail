@@ -476,7 +476,8 @@ function SingleEmailView({
         <div className="flex-1 overflow-y-auto">
             <div className="p-4 sm:p-6">
                 <div className="max-w-3xl mx-auto">
-                    <h1 className="text-base font-bold text-foreground mb-3">
+                    {/* One line so the action buttons below never move (see EmailDetailView). */}
+                    <h1 className="mb-3 truncate text-base font-bold text-foreground" title={message.subject}>
                         {message.subject}
                     </h1>
 
