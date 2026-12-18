@@ -76,15 +76,15 @@ class OwnedBackupGuards(unittest.TestCase):
         for name in ['guard','recipient','cms_algorithms','rename_new','digest']:self.assertTrue(callable(c[name]))
         self.assertNotIn('action',c);self.assertNotIn('packet',c)
 
-    def test_manifest_uses_all_74_tables_full_row_fingerprints_and_80_ledger(self):
+    def test_manifest_uses_all_77_tables_full_row_fingerprints_and_81_ledger(self):
         m,_=self.libraries();sql=backup.manifest_sql(m)
         self.assertNotIn('relname NOT IN',sql)
         self.assertIn('to_jsonb(t)',sql);self.assertIn('supabase_migrations.schema_migrations',sql)
-        names=list(backup.IDENTITY)+[str(i) for i in range(70)]
+        names=list(backup.IDENTITY)+[str(i) for i in range(73)]
         values={'schema':{'tables':{n:'a'*64 for n in names}},
-            'fingerprints':{n:{'count':0,'sha256':'b'*64} for n in names},'ledger':{'count':80,'sha256':'c'*64},'policyRoles':['authenticated']}
+            'fingerprints':{n:{'count':0,'sha256':'b'*64} for n in names},'ledger':{'count':81,'sha256':'c'*64},'policyRoles':['authenticated']}
         backup.validate_manifest(values)
-        for change in [{'ledger':{'count':79,'sha256':'c'*64}},{'policyRoles':['unreviewed_role']},{'fingerprints':{}}]:
+        for change in [{'ledger':{'count':80,'sha256':'c'*64}},{'policyRoles':['unreviewed_role']},{'fingerprints':{}}]:
             with self.assertRaises(ValueError):backup.validate_manifest({**values,**change})
 
     def test_manifest_mismatch_reports_only_bounded_component_counts_and_booleans(self):
@@ -234,10 +234,10 @@ class OwnedBackupGuards(unittest.TestCase):
 
     def test_restore_waits_for_final_tcp_server_and_removes_exact_tmpfs_container(self):
         operation='owned-20261104T200000Z-'+'a'*16
-        names=list(backup.IDENTITY)+[str(i) for i in range(70)]
+        names=list(backup.IDENTITY)+[str(i) for i in range(73)]
         expected={'schema':{'tables':{n:'a'*64 for n in names}},
             'fingerprints':{n:{'count':0,'sha256':'b'*64} for n in names},
-            'ledger':{'count':80,'sha256':'c'*64},'policyRoles':[]}
+            'ledger':{'count':81,'sha256':'c'*64},'policyRoles':[]}
         calls=[];state={'tcpAttempts':0,'finalServer':False,'removed':False}
         container={'Image':backup.PG_IMAGE,'Config':{'Labels':{'com.skale.xmail-dr':operation}},
             'NetworkSettings':{'Networks':{'none':{}},'Ports':{}},'Mounts':[],

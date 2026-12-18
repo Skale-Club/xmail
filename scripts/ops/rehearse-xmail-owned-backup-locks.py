@@ -50,8 +50,8 @@ def main():
             if subprocess.run(['docker','exec',source,'pg_isready','-h','127.0.0.1','-U','postgres'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=3).returncode==0:break
             time.sleep(.5)
         else: raise ValueError('Disposable source unavailable')
-        tables=sorted(backup.IDENTITY)+['business_'+str(i).zfill(3) for i in range(70)]
-        sql="CREATE SCHEMA supabase_migrations;CREATE TABLE supabase_migrations.schema_migrations(version text);INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,80)n;"
+        tables=sorted(backup.IDENTITY)+['business_'+str(i).zfill(3) for i in range(73)]
+        sql="CREATE SCHEMA supabase_migrations;CREATE TABLE supabase_migrations.schema_migrations(version text);INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,81)n;"
         for name in tables: sql+='CREATE TABLE '+name+"(id int PRIMARY KEY,payload text);INSERT INTO "+name+" VALUES(1,'disposable-row');"
         if check_roundtrip:
             foundation=(Path(__file__).resolve().parents[2]/'supabase/migrations/079_owned_identity_foundation.sql').read_text()
@@ -61,7 +61,7 @@ def main():
             sql+="ALTER TABLE public.xmail_identity_bindings ADD COLUMN payload text DEFAULT 'disposable-row';INSERT INTO public.xmail_identity_bindings(project_id,subject,user_id,proof_reference) VALUES('skaleclub','disposable-subject','11111111-1111-4111-8111-111111111111','disposable-proof');"
             tables[tables.index('business_069')]='users'
         if pressure: sql+="INSERT INTO business_000 SELECT n,'disposable-row' FROM generate_series(2,100000)n;"
-        for n in range(235): sql+='CREATE INDEX fixture_idx_'+str(n)+' ON '+tables[n%74]+'(payload);'
+        for n in range(235): sql+='CREATE INDEX fixture_idx_'+str(n)+' ON '+tables[n%77]+'(payload);'
         sql+='CREATE SEQUENCE fixture_sequence_one;CREATE SEQUENCE fixture_sequence_two;'
         m.call(['docker','exec','-i',source,'psql','-XwqAt','-v','ON_ERROR_STOP=1','-U','postgres'],sql.encode(),timeout=45)
         query="BEGIN READ ONLY;SET LOCAL timezone='UTC';SET LOCAL datestyle='ISO,YMD';SET LOCAL extra_float_digits=3;SET LOCAL bytea_output='hex';SET LOCAL search_path=public,pg_catalog;"+backup.manifest_sql(m)+';ROLLBACK;'
@@ -74,7 +74,7 @@ def main():
         if check_roundtrip:
             pretty_expected=m.json_result(m.call(['docker','exec','-i',source,'psql','-XwqAt','-v','ON_ERROR_STOP=1','-U','postgres'],query.replace(raw_sql(m),pretty_sql(m)).encode(),timeout=75));backup.validate_manifest(pretty_expected)
         counts=m.call(['docker','exec',source,'psql','-XwqAt','-U','postgres','-c',"SELECT (SELECT count(*) FROM pg_tables WHERE schemaname='public')||','||(SELECT count(*) FROM pg_indexes WHERE schemaname='public')||','||(SELECT count(*) FROM pg_sequences WHERE schemaname='public')"]).strip()
-        check(counts==b'74,309,2')
+        check(counts==b'77,312,2')
         with tempfile.TemporaryDirectory(prefix='xmail-dr-locks-') as temporary:
             stage=Path(temporary);stage.chmod(0o700)
             dump=stage/'snapshot.dump'
@@ -122,7 +122,7 @@ def main():
                 result={'lockBudget':locks,'dataMiB':data_mib,'memoryMiB':memory_mib,'restoreEquivalent':passed,'sqlstate':last_state[0]}
                 if comparison is not None:result['comparison']=comparison
                 results.append(result)
-        print(json.dumps({'tables':74,'indexes':309,'sequences':2,'actualRestoreProtocol':True,'dataPressure':pressure,'manifestDrift':drift,'checkRoundtrip':check_roundtrip,'results':results}))
+        print(json.dumps({'tables':77,'indexes':312,'sequences':2,'actualRestoreProtocol':True,'dataPressure':pressure,'manifestDrift':drift,'checkRoundtrip':check_roundtrip,'results':results}))
         if check_roundtrip:
             check([r['restoreEquivalent'] for r in results]==[False,True,False])
             for index in [0,2]:
