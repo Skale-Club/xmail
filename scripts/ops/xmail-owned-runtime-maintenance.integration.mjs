@@ -30,7 +30,7 @@ test('owned maintenance preserves seventy business/four identity tables and acce
   const admin=postgres(value,{max:1,prepare:false,onnotice(){}})
   let db,ownerCreated=false,targetCreated=false
   const roles=[],ids=Array.from({length:3},()=>randomUUID()),source=render('sql')
-  const tables=['users','organization_users',...Array.from({length:64},(_,i)=>'business_'+String(i).padStart(3,'0')),
+  const tables=['users','organization_users',...Array.from({length:67},(_,i)=>'business_'+String(i).padStart(3,'0')),
     'messages','deliveries','inbox_send_commands','outreach_emails']
   const url=new URL(value);url.username='xmail_owner';url.pathname='/xmail'
   try{
@@ -51,7 +51,7 @@ test('owned maintenance preserves seventy business/four identity tables and acce
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/079_owned_identity_foundation.sql',import.meta.url),'utf8'))
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/080_identity_browser_challenges.sql',import.meta.url),'utf8'))
     await db.unsafe(`CREATE SCHEMA supabase_migrations;CREATE TABLE supabase_migrations.schema_migrations(version text);
-      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,80)n;
+      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,81)n;
       REVOKE CREATE,TEMPORARY ON DATABASE xmail FROM PUBLIC;REVOKE CREATE ON SCHEMA public FROM PUBLIC;
       GRANT USAGE ON SCHEMA public TO xmail_runtime,xmail_staging_reader;
       GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO xmail_runtime;
@@ -71,7 +71,7 @@ test('owned maintenance preserves seventy business/four identity tables and acce
       VALUES(${sessionHash},${binding},${Math.floor(Date.now()/1000)-7200},${new Date(Date.now()-7200000)},${new Date(Date.now()+3600000)})`
     assert.equal(Object.values((await db.unsafe(source.state))[0])[0],true)
     const before=await snapshot(db,source.snapshot)
-    assert.equal(Object.keys(before.fingerprints).length,70)
+    assert.equal(Object.keys(before.fingerprints).length,73)
     assert.equal(Object.keys(before.identityDigests).length,4)
     await db.unsafe(withoutMarker(source.fence,'OWNED_ROLES_FENCED'))
     const sql=withoutMarker(render('rotation',{frozen:before,runtime_password:randomUUID(),reader_password:randomUUID(),expiry:new Date(Date.now()+840000).toISOString()}),'OWNED_MAINTENANCE_COMMITTED')
@@ -111,7 +111,7 @@ test('interrupted-deploy recovery reverts the fence exactly and tells a committe
   const admin=postgres(value,{max:1,prepare:false,onnotice(){}})
   let db,ownerCreated=false,targetCreated=false
   const roles=[],id=randomUUID(),source=render('sql')
-  const tables=['users','organization_users',...Array.from({length:64},(_,i)=>'business_'+String(i).padStart(3,'0')),
+  const tables=['users','organization_users',...Array.from({length:67},(_,i)=>'business_'+String(i).padStart(3,'0')),
     'messages','deliveries','inbox_send_commands','outreach_emails']
   const url=new URL(value);url.username='xmail_owner';url.pathname='/xmail'
   const login=async()=>(await admin`SELECT rolname,rolcanlogin FROM pg_roles WHERE rolname IN ('xmail_runtime','xmail_staging_reader') ORDER BY rolname`).map(r=>r.rolcanlogin)
@@ -134,7 +134,7 @@ test('interrupted-deploy recovery reverts the fence exactly and tells a committe
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/079_owned_identity_foundation.sql',import.meta.url),'utf8'))
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/080_identity_browser_challenges.sql',import.meta.url),'utf8'))
     await db.unsafe(`CREATE SCHEMA supabase_migrations;CREATE TABLE supabase_migrations.schema_migrations(version text);
-      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,80)n;
+      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,81)n;
       REVOKE CREATE,TEMPORARY ON DATABASE xmail FROM PUBLIC;REVOKE CREATE ON SCHEMA public FROM PUBLIC;
       GRANT USAGE ON SCHEMA public TO xmail_runtime,xmail_staging_reader;
       GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO xmail_runtime;

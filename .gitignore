@@ -80,3 +80,7 @@ temp
 # Alert credentials cached by the uptime workflow.
 .alert-creds/
 .baseline/
+
+# Python bytecode
+__pycache__/
+*.pyc
