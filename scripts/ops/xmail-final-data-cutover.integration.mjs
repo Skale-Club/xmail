@@ -43,7 +43,16 @@ function runPsql(sql, database='xmail') {
   })
 }
 
-test('first data refresh preserves DDL/FK/trigger modes and rolls all rows/controls/sequences back on failure', { skip: !valid }, async () => {
+// Retired rehearsal. The first-source final data refresh is a one-shot operation that ran on
+// 2026-11-04 with 70 business tables (docs/xmail-final-data-cutover-operator.md) and must never
+// be replayed once owned writes began. Its CANDIDATE_GUARD is now shared with the live owned pilot
+// and was re-pinned to the post-081 database (77 public tables, 81 migrations, commit a90302d),
+// while the refresh itself still selects exactly 70 business tables, so no fixture can satisfy
+// both. The guard stays covered by test_prepare_xmail_final_data_cutover.py and by the pilot and
+// maintenance rehearsals, which exercise it against the current 73-business-table shape.
+const RETIRED = 'first-source final refresh ran on 2026-11-04 and is never replayed; its guard now pins the post-081 database (see comment)'
+
+test('first data refresh preserves DDL/FK/trigger modes and rolls all rows/controls/sequences back on failure', { skip: valid ? RETIRED : true }, async () => {
   const sql = publicSql()
   const admin = postgres(value, { max: 1, prepare: false, onnotice() {} })
   let target, source, ownerCreated=false, targetCreated=false, sourceCreated=false
