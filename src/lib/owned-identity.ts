@@ -38,7 +38,13 @@ export function probeOwnedIdentitySession() {
                 active = false; window.sessionStorage.removeItem(modeKey)
                 return { kind: 'disabled' as const }
             }
-            if (!response.ok) { preferOwnedIdentity(); return { kind: 'expired' as const } }
+            if (!response.ok) {
+                if (response.status >= 500 || response.status === 408 || response.status === 429) {
+                    return { kind: 'unavailable' as const }
+                }
+                preferOwnedIdentity()
+                return { kind: 'expired' as const }
+            }
             const body = await response.json() as { user: OwnedIdentityUser | null }
             if (body.user) { preferOwnedIdentity(); return { kind: 'active' as const, user: body.user } }
             return { kind: ownedIdentityActive() ? 'expired' as const : 'none' as const }

@@ -3,7 +3,7 @@ import { resolveDevelopmentServerAuth } from '../../../lib/development-auth'
 import { resolveIdentityConfig, type IdentityConfig } from './config'
 import { identityFetch, identityLookupSignal } from './bounded-fetch'
 import { createGoogleAccountStatusReader, createGoogleIdentityVerifier, createGoogleSigningKeyResolver, requireActiveGoogleAccount } from './google-provider'
-import { createOwnedIdentitySessions, ownedIdentityEnabled } from './owned-session'
+import { createOwnedIdentitySessions, ownedIdentityEnabled, OWNED_PROVIDER_STATUS_CACHE_TTL_MS } from './owned-session'
 import { createPostgresOwnedIdentityStore } from './postgres-store'
 import { createIdentityPilotStore, type IdentityPilotStore } from './pilot-store'
 import { loadValidatedGoogleAdc } from './google-adc-config'
@@ -112,7 +112,13 @@ export function getIdentityRuntime(): Promise<IdentityRuntime> {
         const store = createIdentityPilotStore(queryClient)
         const verify = createGoogleIdentityVerifier(config.projectId, createGoogleSigningKeyResolver(identityFetch))
         const status = createGoogleAccountStatusReader(config.projectId, token, identityFetch)
-        const sessions = createOwnedIdentitySessions({ enabled: () => ownedIdentityEnabled(process.env), verifyIdentity: verify, readProviderStatus: status, store: ownedStore })
+        const sessions = createOwnedIdentitySessions({
+            enabled: () => ownedIdentityEnabled(process.env),
+            verifyIdentity: verify,
+            readProviderStatus: status,
+            store: ownedStore,
+            providerStatusCacheTtlMs: OWNED_PROVIDER_STATUS_CACHE_TTL_MS,
+        })
         const linkExistingAccount = createExistingAccountLinker({ verify, status, sessions, store,
             passwordProof: (email, password, signal) => readLegacyPasswordProof(email, password, { signal }) })
         return {

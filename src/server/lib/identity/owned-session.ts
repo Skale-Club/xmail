@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { requireActiveGoogleAccount, type GoogleAccountStatus, type GoogleIdentity } from './google-provider'
 
-export const OWNED_SESSION_LIFETIME_MS = 12 * 60 * 60 * 1000
+export const OWNED_SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000
+export const OWNED_PROVIDER_STATUS_CACHE_TTL_MS = 2 * 60 * 1000
 export const OWNED_SESSION_COOKIE = '__Host-xmail_identity'
 
 export interface IdentityBinding {
@@ -70,10 +71,24 @@ export function createOwnedIdentitySessions(dependencies: {
     readProviderStatus: (identity: Pick<GoogleIdentity, 'projectId' | 'subject'>, signal?: AbortSignal) => Promise<GoogleAccountStatus>
     store: OwnedIdentityStore
     clock?: () => number
+    providerStatusCacheTtlMs?: number
 }) {
     const clock = dependencies.clock ?? Date.now
+    const statusCacheTtlMs = Math.max(0, dependencies.providerStatusCacheTtlMs ?? 0)
+    const statusCache = new Map<string, { status: GoogleAccountStatus; expiresAt: number }>()
     function requireEnabled() {
         if (!dependencies.enabled()) throw new Error('Owned identity pilot is not enabled.')
+    }
+    async function readCachedProviderStatus(identity: Pick<GoogleIdentity, 'projectId' | 'subject'>, signal?: AbortSignal): Promise<GoogleAccountStatus> {
+        if (statusCacheTtlMs <= 0) return dependencies.readProviderStatus(identity, signal)
+        const key = `${identity.projectId}:${identity.subject}`
+        const now = clock()
+        const cached = statusCache.get(key)
+        if (cached && cached.expiresAt > now) return cached.status
+        const status = await dependencies.readProviderStatus(identity, signal)
+        if (statusCache.size > 1000) statusCache.clear()
+        statusCache.set(key, { status, expiresAt: clock() + statusCacheTtlMs })
+        return status
     }
     return {
         async issue(providerToken: string, signal?: AbortSignal) {
@@ -113,7 +128,7 @@ export function createOwnedIdentitySessions(dependencies: {
                 const admission = await dependencies.store.findSession(tokenHash)
                 if (!admission || !activeSession(admission, tokenHash, clock())) return null
                 const { binding, session } = admission
-                requireActiveGoogleAccount({ authenticatedAt: session.authenticatedAt }, await dependencies.readProviderStatus(binding, signal))
+                requireActiveGoogleAccount({ authenticatedAt: session.authenticatedAt }, await readCachedProviderStatus(binding, signal))
                 signal?.throwIfAborted()
                 // A provider round-trip can outlast a concurrent local revocation.
                 // Re-read local admission before exposing the trusted principal.

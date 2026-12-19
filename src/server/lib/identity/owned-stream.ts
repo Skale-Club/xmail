@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { OWNED_SESSION_LIFETIME_MS } from './owned-session'
 import type { OwnedStreamLease } from './owned-stream-access'
 
 export const OWNED_STREAM_REVIEW_MS = 5000
@@ -77,7 +78,7 @@ export async function serveOwnedStream<T>(req: Request, res: Response, dependenc
             })
             const lease = await Promise.race([operation, deadline])
             if (closed || signal.aborted || !lease || !Number.isSafeInteger(lease.expiresAt) || lease.expiresAt <= Date.now()
-                || lease.expiresAt > Date.now() + 12 * 60 * 60 * 1000 + 5000) return false
+                || lease.expiresAt > Date.now() + OWNED_SESSION_LIFETIME_MS + 5000) return false
             expiresAt = Math.min(expiresAt, lease.expiresAt, lifetimeEnd)
             if (expiresAt <= Date.now()) return false
             clearTimeout(expiry)

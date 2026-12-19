@@ -28,8 +28,8 @@ beforeEach(() => {
     }
 })
 
-function service(enabled = true) {
-    return createOwnedIdentitySessions({ enabled: () => enabled, verifyIdentity, readProviderStatus, store, clock: () => now })
+function service(enabled = true, providerStatusCacheTtlMs = 0) {
+    return createOwnedIdentitySessions({ enabled: () => enabled, verifyIdentity, readProviderStatus, store, clock: () => now, providerStatusCacheTtlMs })
 }
 
 describe('owned identity pilot admission', () => {
@@ -99,7 +99,7 @@ describe('owned session reads and revocation', () => {
         control.disabledAt = new Date(now)
         expect(await sessions.authenticate(issued.token)).toBeNull()
     })
-    it('never extends the absolute twelve-hour deadline', async () => {
+    it('never extends the absolute session deadline', async () => {
         const sessions = service(), issued = await sessions.issue('verified')
         now += OWNED_SESSION_LIFETIME_MS
         expect(await sessions.authenticate(issued.token)).toBeNull()
@@ -147,5 +147,20 @@ describe('owned session reads and revocation', () => {
     it('denies local database failures without exposing adapter errors', async () => {
         vi.mocked(store.findSession).mockRejectedValue(new Error('private-database-details'))
         expect(await service().authenticate('x'.repeat(43))).toBeNull()
+    })
+    it('reuses cached provider status within the TTL without delaying local revocation', async () => {
+        const sessions = service(true, 120_000), issued = await sessions.issue('verified')
+        readProviderStatus.mockClear()
+        expect(await sessions.authenticate(issued.token)).not.toBeNull()
+        expect(readProviderStatus).toHaveBeenCalledTimes(1)
+        now += 60_000
+        expect(await sessions.authenticate(issued.token)).not.toBeNull()
+        expect(readProviderStatus).toHaveBeenCalledTimes(1)
+        control.disabledAt = new Date(now)
+        expect(await sessions.authenticate(issued.token)).toBeNull()
+        control.disabledAt = null
+        now += 60_001
+        expect(await sessions.authenticate(issued.token)).not.toBeNull()
+        expect(readProviderStatus).toHaveBeenCalledTimes(2)
     })
 })
