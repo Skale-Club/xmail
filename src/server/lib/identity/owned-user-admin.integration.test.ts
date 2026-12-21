@@ -62,6 +62,7 @@ describe.skipIf(!databaseUrl)('owned user administration PostgreSQL atomicity (d
                 remote_id text NOT NULL,name text NOT NULL,type text NOT NULL,uid_validity integer NOT NULL,UNIQUE(mailbox_id,remote_id));
         `)
         await sql.unsafe(readFileSync(resolve('supabase/migrations/079_owned_identity_foundation.sql'), 'utf8'))
+        await sql.unsafe(readFileSync(resolve('supabase/migrations/082_owned_identity_session_lifetime.sql'), 'utf8'))
         store = createOwnedUserAdminStore(sql, {
             hashPassword: async password => `test-only-hashed:${password}`,
             nativeSettings: () => ({ host: 'localhost', smtpPort: 2587, imapPort: 2993, placeholder: 'test-only-encrypted-placeholder' }),

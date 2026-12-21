@@ -2,7 +2,7 @@
  * Web Push for the webmail PWA: a phone notification when new mail lands in a native INBOX.
  *
  * No schema change, on purpose. Production runs on the owned Postgres, whose backup, restore proof and
- * cutover guards pin the exact table and migration counts (77 / 81, see scripts/ops/xmail-owned-backup.py),
+ * cutover guards pin the exact table and migration counts (77 / 82, see scripts/ops/xmail-owned-backup.py),
  * so a new table would break the nightly backup until the hosts are updated. Instead:
  *
  * - VAPID keys are DERIVED from the server's encryption secret (OUTLOOK_TOKEN_ENCRYPTION_KEY, or the

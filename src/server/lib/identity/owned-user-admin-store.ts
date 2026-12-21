@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Sql } from 'postgres'
 import { nullableSqlTimestampDate, sqlTimestampDate } from './sql-timestamp'
+import { OWNED_SESSION_LIFETIME_SQL } from './owned-session'
 import { OwnedAdminError, type OwnedAdminPrincipal, type OwnedAdminStore } from './owned-user-admin'
 
 type Transaction = Pick<Sql, 'unsafe'>
@@ -38,7 +39,7 @@ export function createOwnedUserAdminStore(sql: Sql, dependencies: {
                     AND c.disabled_at IS NULL AND b.disabled_at IS NULL AND s.revoked_at IS NULL
                     AND c.sessions_valid_after<=to_timestamp(s.authenticated_at)
                     AND s.expires_at>clock_timestamp() AND s.created_at<=clock_timestamp()+interval '5 seconds'
-                    AND s.expires_at>s.created_at AND s.expires_at-s.created_at<=interval '12 hours'
+                    AND s.expires_at>s.created_at AND s.expires_at-s.created_at<=${OWNED_SESSION_LIFETIME_SQL}
                     AND to_timestamp(s.authenticated_at)<=s.created_at+interval '5 seconds'
                     AND to_timestamp(s.authenticated_at)>=clock_timestamp()-interval '5 minutes'
                     AND to_timestamp(s.authenticated_at)<=clock_timestamp()+interval '5 seconds'

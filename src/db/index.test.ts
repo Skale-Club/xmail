@@ -42,7 +42,8 @@ describe('jobQueryClient DIRECT_URL fallback', () => {
 
         expect(mod.jobQueryClient).toBeTruthy()
         const logged = logSpy.mock.calls.map((args) => String(args[0]))
-        expect(logged.some((line) => line.includes('[DB] jobQueryClient using') && line.includes('DATABASE_URL (DIRECT_URL not set)'))).toBe(true)
+        expect(logged).toContain('[DB] jobQueryClient using production/test target')
+        expect(mod.jobQueryClient.options.port).toEqual([6543])
     }, 15_000)
 
     it('prefers DIRECT_URL and reports that choice when it is set', async () => {
@@ -51,7 +52,10 @@ describe('jobQueryClient DIRECT_URL fallback', () => {
 
         expect(mod.jobQueryClient).toBeTruthy()
         const logged = logSpy.mock.calls.map((args) => String(args[0]))
-        expect(logged.some((line) => line.includes('[DB] jobQueryClient using DIRECT_URL') && !line.includes('not set'))).toBe(true)
+        expect(logged).toContain('[DB] jobQueryClient using production/test target')
+        expect(mod.jobQueryClient.options.port).toEqual([5432])
+        expect(mod.queryClient.options.port).toEqual([6543])
+        expect(logged.join()).not.toContain('user:pw')
     }, 15_000)
 
     it('behaves identically to today when DIRECT_URL is unset — same connection string family as DATABASE_URL', async () => {

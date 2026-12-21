@@ -58,6 +58,7 @@ describe.skipIf(!databaseUrl)('owned identity PostgreSQL foundation (disposable 
         END $$;`)
         await sql.unsafe(migration)
         await sql.unsafe(readFileSync(resolve('supabase/migrations/080_identity_browser_challenges.sql'), 'utf8'))
+        await sql.unsafe(readFileSync(resolve('supabase/migrations/082_owned_identity_session_lifetime.sql'), 'utf8'))
         store = createPostgresOwnedIdentityStore(sql)
     })
     afterAll(async () => { await sql?.end({ timeout: 1 }) })
@@ -88,6 +89,7 @@ describe.skipIf(!databaseUrl)('owned identity PostgreSQL foundation (disposable 
     it('reapplies additively without changing application UUID, admin authority or SMTP/IMAP hash', async () => {
         await sql.unsafe(migration)
         await sql.unsafe(readFileSync(resolve('supabase/migrations/080_identity_browser_challenges.sql'), 'utf8'))
+        await sql.unsafe(readFileSync(resolve('supabase/migrations/082_owned_identity_session_lifetime.sql'), 'utf8'))
         const [user] = await sql`SELECT id, password_hash, is_admin FROM public.users WHERE id = ${binding.userId}`
         expect(user).toEqual({ id: binding.userId, password_hash: existingPasswordHash, is_admin: true })
     })

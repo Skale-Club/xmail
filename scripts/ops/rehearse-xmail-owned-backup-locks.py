@@ -51,7 +51,7 @@ def main():
             time.sleep(.5)
         else: raise ValueError('Disposable source unavailable')
         tables=sorted(backup.IDENTITY)+['business_'+str(i).zfill(3) for i in range(73)]
-        sql="CREATE SCHEMA supabase_migrations;CREATE TABLE supabase_migrations.schema_migrations(version text);INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,81)n;"
+        sql="CREATE SCHEMA supabase_migrations;CREATE TABLE supabase_migrations.schema_migrations(version text);INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,82)n;"
         for name in tables: sql+='CREATE TABLE '+name+"(id int PRIMARY KEY,payload text);INSERT INTO "+name+" VALUES(1,'disposable-row');"
         if check_roundtrip:
             foundation=(Path(__file__).resolve().parents[2]/'supabase/migrations/079_owned_identity_foundation.sql').read_text()

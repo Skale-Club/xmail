@@ -22,7 +22,7 @@ SOURCE='49.13.197.250';TARGET='188.245.112.3'
 PG='e12scyfsrp822dag7m9wwd4x'
 PG_IMAGE='sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b'
 RECIPIENT_SHA='2efbf3fc906a50317413cb6994842229b81062897a3d3849dd3f835abbdfa0cb'
-LIB_SHA='a6cce4c62824517716e90393d44570a4d6023e7a72a2abd5b9a84fbe7a386adf'
+LIB_SHA='d6c7bc882bdca29c5d62e5dc931ae1751cf4bd9c4a4f9adca488a11f08154282'
 CRYPTO_SHA='1ebdd1f376989da5010d8b78ba78c7d0c91fae58a992a8a4ba1394a513765cff'
 OPS=Path('/opt/xmail/owned-backup-ops')
 ARCHIVES=Path('/opt/xmail/offsite-backups/owned-v1')
@@ -163,7 +163,7 @@ def manifest_sql(m):
 def validate_manifest(value):
     need(isinstance(value,dict) and set(value)=={'schema','fingerprints','ledger','policyRoles'})
     need(len(value['schema']['tables'])==len(value['fingerprints'])==77 and set(value['schema']['tables'])==set(value['fingerprints'])
-        and IDENTITY<=set(value['schema']['tables']) and value['ledger']['count']==81 and re.fullmatch(r'[a-f0-9]{64}',value['ledger']['sha256']))
+        and IDENTITY<=set(value['schema']['tables']) and value['ledger']['count']==82 and re.fullmatch(r'[a-f0-9]{64}',value['ledger']['sha256']))
     need(set(value['policyRoles'])<=set(['anon','authenticated','service_role','xmail_owner','xmail_runtime','xmail_staging_reader']))
     need(all(type(x['count']) is int and x['count']>=0 and re.fullmatch(r'[a-f0-9]{64}',x['sha256']) for x in value['fingerprints'].values()))
     parts=value['schema'].get('tableParts')
@@ -308,7 +308,7 @@ def receive(m,c):
         expected=c['read_json'](stage/'manifest.json');validate_manifest(expected)
         restore(m,c,stage,expected,value['operation'])
         for name in ['plaintext.tar','snapshot.dump','manifest.json']:(stage/name).unlink()
-        proof={**value,'aeadVerified':True,'restoreEquivalent':True,'schemaMatch':True,'rowsMatch':True,'publicTables':77,'migrationLedger':81,
+        proof={**value,'aeadVerified':True,'restoreEquivalent':True,'schemaMatch':True,'rowsMatch':True,'publicTables':77,'migrationLedger':82,
             'createdAt':value['createdAt'],'verifiedAt':dt.datetime.now(dt.timezone.utc).isoformat(),'applicationChanged':False,'sourceWriteFenceChanged':False}
         c['write_json'](stage/'receipt.json',proof);c['syncdir'](stage);c['rename_new'](stage,destination);c['syncdir'](ARCHIVES)
         retained=retention(c,ARCHIVES)
@@ -381,7 +381,7 @@ def backup(m,c):
             finally:
                 if p.poll() is None:p.kill();p.wait(timeout=5)
         need(all(proof.get(k)==v for k,v in value.items()) and all(proof.get(k) is True for k in ['aeadVerified','restoreEquivalent','schemaMatch','rowsMatch','temporaryRestoreRemoved'])
-            and proof.get('publicTables')==77 and proof.get('migrationLedger')==81 and 0<proof.get('retainedVerifiedArchives',0)<=KEEP)
+            and proof.get('publicTables')==77 and proof.get('migrationLedger')==82 and 0<proof.get('retainedVerifiedArchives',0)<=KEEP)
         current=m.inspect(old['Id']);need(current['State']['Running'] is True and current['State'].get('Health',{}).get('Status')=='healthy' and current['State']['StartedAt']==old['State']['StartedAt'])
         m.durable_file(stage/'receipt.json',m.encoded(proof))
         # Remove local plaintext only after off-host authenticated recovery and
@@ -389,7 +389,7 @@ def backup(m,c):
         for name in ['snapshot.dump','manifest.json','plaintext.tar']:(stage/name).unlink()
         c['syncdir'](stage);c['rename_new'](stage,root/operation);c['syncdir'](root)
         retained_local=retention(c,root)
-        return {'retainedLocalEncryptedArchives':retained_local,'ownedBackupVerified':True,'offsiteEncrypted':True,'restoreEquivalent':True,'temporaryRestoreRemoved':True,'publicTables':77,'migrationLedger':81,
+        return {'retainedLocalEncryptedArchives':retained_local,'ownedBackupVerified':True,'offsiteEncrypted':True,'restoreEquivalent':True,'temporaryRestoreRemoved':True,'publicTables':77,'migrationLedger':82,
             'retainedVerifiedArchives':proof['retainedVerifiedArchives'],'applicationUnchanged':True,'sourceWriteFenceChanged':False}
     finally:
         if holder is not None:

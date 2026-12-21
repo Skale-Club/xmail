@@ -13,7 +13,7 @@ import secrets
 import stat
 import sys
 
-LIBRARY_SHA = 'a6cce4c62824517716e90393d44570a4d6023e7a72a2abd5b9a84fbe7a386adf'
+LIBRARY_SHA = 'd6c7bc882bdca29c5d62e5dc931ae1751cf4bd9c4a4f9adca488a11f08154282'
 UUID = r'[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
 
 AUTH_REVIEW_JS = r'''

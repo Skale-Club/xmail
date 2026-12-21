@@ -50,8 +50,9 @@ test('owned maintenance preserves seventy business/four identity tables and acce
       ALTER TABLE outreach_emails ADD COLUMN status text NOT NULL DEFAULT 'held',ADD COLUMN lease_token uuid,ADD COLUMN dispatch_started_at timestamp;`)
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/079_owned_identity_foundation.sql',import.meta.url),'utf8'))
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/080_identity_browser_challenges.sql',import.meta.url),'utf8'))
+    await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/082_owned_identity_session_lifetime.sql',import.meta.url),'utf8'))
     await db.unsafe(`CREATE SCHEMA supabase_migrations;CREATE TABLE supabase_migrations.schema_migrations(version text);
-      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,81)n;
+      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,82)n;
       REVOKE CREATE,TEMPORARY ON DATABASE xmail FROM PUBLIC;REVOKE CREATE ON SCHEMA public FROM PUBLIC;
       GRANT USAGE ON SCHEMA public TO xmail_runtime,xmail_staging_reader;
       GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO xmail_runtime;
@@ -133,8 +134,9 @@ test('interrupted-deploy recovery reverts the fence exactly and tells a committe
       ALTER TABLE outreach_emails ADD COLUMN status text NOT NULL DEFAULT 'held',ADD COLUMN lease_token uuid,ADD COLUMN dispatch_started_at timestamp;`)
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/079_owned_identity_foundation.sql',import.meta.url),'utf8'))
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/080_identity_browser_challenges.sql',import.meta.url),'utf8'))
+    await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/082_owned_identity_session_lifetime.sql',import.meta.url),'utf8'))
     await db.unsafe(`CREATE SCHEMA supabase_migrations;CREATE TABLE supabase_migrations.schema_migrations(version text);
-      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,81)n;
+      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,82)n;
       REVOKE CREATE,TEMPORARY ON DATABASE xmail FROM PUBLIC;REVOKE CREATE ON SCHEMA public FROM PUBLIC;
       GRANT USAGE ON SCHEMA public TO xmail_runtime,xmail_staging_reader;
       GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO xmail_runtime;

@@ -4,7 +4,7 @@ import type { Request, Response } from 'express'
 import type { OwnedAdminPrincipal } from './owned-user-admin'
 import { getIdentityRuntime, type IdentityRuntime } from './runtime'
 import { browserAuthAuthority } from './browser-auth-authority'
-import { ownedIdentityEnabled } from './owned-session'
+import { ownedIdentityEnabled, OWNED_SESSION_LIFETIME_SQL } from './owned-session'
 import { identityCookie, trustedIdentityRequest } from './http-security'
 
 export type OwnedStreamTarget = { kind: 'mailbox' | 'organization'; id: string }
@@ -36,7 +36,7 @@ export async function readOwnedStreamLease(sql: Sql, expected: OwnedAdminPrincip
         AND s.authenticated_at>0 AND to_timestamp(s.authenticated_at)<=s.created_at+interval '5 seconds'
         AND s.created_at<=clock_timestamp()+interval '5 seconds'
         AND s.expires_at>clock_timestamp() AND s.expires_at>s.created_at
-        AND s.expires_at-s.created_at<=interval '12 hours'`,
+        AND s.expires_at-s.created_at<=${OWNED_SESSION_LIFETIME_SQL}`,
     [expected.userId, expected.sessionHash, expected.authenticatedAt, projectId, target.id])
     const cancel = () => { try { pending.cancel() } catch { /* Caller remains aborted; no raw driver diagnostics. */ } }
     signal.addEventListener('abort', cancel, { once: true })

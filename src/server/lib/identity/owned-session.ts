@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { requireActiveGoogleAccount, type GoogleAccountStatus, type GoogleIdentity } from './google-provider'
 
+/** Same limit as the expires_at CHECK (migration 082); every SQL reader must use the SQL form below. */
 export const OWNED_SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000
+export const OWNED_SESSION_LIFETIME_SQL = "interval '30 days'"
 export const OWNED_PROVIDER_STATUS_CACHE_TTL_MS = 2 * 60 * 1000
 export const OWNED_SESSION_COOKIE = '__Host-xmail_identity'
 

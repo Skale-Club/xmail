@@ -82,7 +82,7 @@ class OwnedBackupGuards(unittest.TestCase):
         self.assertIn('to_jsonb(t)',sql);self.assertIn('supabase_migrations.schema_migrations',sql)
         names=list(backup.IDENTITY)+[str(i) for i in range(73)]
         values={'schema':{'tables':{n:'a'*64 for n in names}},
-            'fingerprints':{n:{'count':0,'sha256':'b'*64} for n in names},'ledger':{'count':81,'sha256':'c'*64},'policyRoles':['authenticated']}
+            'fingerprints':{n:{'count':0,'sha256':'b'*64} for n in names},'ledger':{'count':82,'sha256':'c'*64},'policyRoles':['authenticated']}
         backup.validate_manifest(values)
         for change in [{'ledger':{'count':80,'sha256':'c'*64}},{'policyRoles':['unreviewed_role']},{'fingerprints':{}}]:
             with self.assertRaises(ValueError):backup.validate_manifest({**values,**change})
@@ -237,7 +237,7 @@ class OwnedBackupGuards(unittest.TestCase):
         names=list(backup.IDENTITY)+[str(i) for i in range(73)]
         expected={'schema':{'tables':{n:'a'*64 for n in names}},
             'fingerprints':{n:{'count':0,'sha256':'b'*64} for n in names},
-            'ledger':{'count':81,'sha256':'c'*64},'policyRoles':[]}
+            'ledger':{'count':82,'sha256':'c'*64},'policyRoles':[]}
         calls=[];state={'tcpAttempts':0,'finalServer':False,'removed':False}
         container={'Image':backup.PG_IMAGE,'Config':{'Labels':{'com.skale.xmail-dr':operation}},
             'NetworkSettings':{'Networks':{'none':{}},'Ports':{}},'Mounts':[],
