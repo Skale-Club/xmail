@@ -1,3 +1,4 @@
+import { LOCAL_DEV_REF, resolveLocalDatabaseUrl } from '../lib/local-development'
 import { findProductionProjectRef } from './production-project-refs'
 
 type DatabaseEnvironment = Record<string, string | undefined>
@@ -49,6 +50,10 @@ export function resolveDatabaseTarget(env: DatabaseEnvironment) {
 
     const projectRef = env.XMAIL_DEV_SUPABASE_PROJECT_REF?.trim()
     const configuredUrl = env.XMAIL_DEV_DATABASE_URL
+    if (projectRef === LOCAL_DEV_REF) {
+        const local = resolveLocalDatabaseUrl(configuredUrl)
+        return { databaseUrl: local, jobDatabaseUrl: env.XMAIL_DEV_DIRECT_URL ? resolveLocalDatabaseUrl(env.XMAIL_DEV_DIRECT_URL) : local }
+    }
     if (!projectRef || !/^[a-z0-9]{20}$/.test(projectRef) || !configuredUrl) {
         throw new Error('Development requires XMAIL_DEV_SUPABASE_PROJECT_REF and XMAIL_DEV_DATABASE_URL; production aliases are never used')
     }

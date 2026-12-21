@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import { spawnSync } from 'node:child_process'
 import { resolveDatabaseTarget } from '../src/db/database-target'
+import { isLocalDevelopment } from '../src/lib/local-development'
 
 const args = process.argv.slice(2)
 if (args.length !== 1 || !['--plan', '--apply'].includes(args[0])) {
@@ -17,6 +18,7 @@ const result = spawnSync(process.execPath, [
         NODE_ENV: 'development',
         DATABASE_URL: target.jobDatabaseUrl,
         DIRECT_URL: target.jobDatabaseUrl,
+        XMAIL_LOCAL_DEV_DATABASE: String(isLocalDevelopment({ ...process.env, NODE_ENV: 'development' })),
     },
 })
 process.exitCode = result.status ?? 1

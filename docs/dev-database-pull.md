@@ -6,6 +6,9 @@ database). Locally, `npm run dev` uses a Supabase **development** project
 (`XMAIL_DEV_DATABASE_URL`). `npm run db:pull` copies a snapshot of production into that
 project on demand. Production never depends on Supabase for application data.
 
+The default development database is now the local one (`docs/local-dev-database.md`); this
+command applies only when a hosted development project is configured.
+
 `npm run dev` **never** copies anything by itself. Only the explicit `db:pull` does.
 
 ## How `npm run dev` picks its database today

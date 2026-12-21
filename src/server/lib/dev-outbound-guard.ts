@@ -1,4 +1,5 @@
 import net from 'node:net'
+import { LOCAL_DEV_REF, resolveLocalAuthOrigin } from '../../lib/local-development'
 
 /**
  * Fail-closed network guard for the development server.
@@ -40,7 +41,10 @@ export function devAllowedHosts(env: NodeJS.ProcessEnv): string[] {
     // Derived from the declared DEV project, never from SUPABASE_URL (which may still
     // hold the production value in a shell or .env).
     const ref = env.XMAIL_DEV_SUPABASE_PROJECT_REF?.trim().toLowerCase()
-    if (ref && /^[a-z0-9]+$/.test(ref)) hosts.add(`${ref}.supabase.co`)
+    if (ref === LOCAL_DEV_REF) {
+        // Only the validated login server; an unexpected XMAIL_DEV_SUPABASE_URL opens nothing.
+        try { add(resolveLocalAuthOrigin(env.XMAIL_DEV_SUPABASE_URL)) } catch { /* not configured */ }
+    } else if (ref && /^[a-z0-9]+$/.test(ref)) hosts.add(`${ref}.supabase.co`)
     for (const entry of (env.XMAIL_DEV_OUTBOUND_ALLOW_HOSTS ?? '').split(',')) {
         const host = normalizeHost(entry)
         // A bare wildcard would be the "allow everything" switch in disguise.

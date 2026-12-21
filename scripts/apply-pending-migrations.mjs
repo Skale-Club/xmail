@@ -26,8 +26,10 @@ if (!url) {
     process.exit(1)
 }
 
+// Only scripts/dev-migrations.ts sets this, after validating the local development target.
+const ssl = process.env.NODE_ENV === 'development' && process.env.XMAIL_LOCAL_DEV_DATABASE === 'true' ? false : 'require'
 // prepare: false disables prepared statements so we work with PgBouncer transaction mode
-const sql = postgres(url, { prepare: false, ssl: 'require', max: 1 })
+const sql = postgres(url, { prepare: false, ssl, max: 1 })
 
 function versionOf(filename) {
     const m = filename.match(/^(\d{3,14})_/)

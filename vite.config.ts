@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
 import { resolveDevelopmentAuth } from './src/lib/development-auth'
+import { isLocalDevelopment } from './src/lib/local-development'
 
 function appConfigPlugin(config: {
     supabaseUrl: string
@@ -10,6 +11,7 @@ function appConfigPlugin(config: {
     appName: string
     faviconUrl: string
     appleTouchIconUrl: string
+    sameOriginAuth: boolean
 }): Plugin {
     return {
         name: 'app-config-dev-endpoint',
@@ -21,7 +23,7 @@ function appConfigPlugin(config: {
                     VITE_SUPABASE_URL: config.supabaseUrl,
                     VITE_SUPABASE_ANON_KEY: config.supabaseAnonKey,
                     VITE_APP_NAME: config.appName,
-                })};`)
+                })};${config.sameOriginAuth ? ' window.__APP_CONFIG__.VITE_SUPABASE_URL = window.location.origin;' : ''}`)
             })
         },
         transformIndexHtml(html) {
@@ -45,6 +47,9 @@ export default defineConfig(({ mode, command, isPreview }) => {
     const supabaseUrl = devAuth?.url || env.VITE_SUPABASE_URL || env.SUPABASE_URL || ''
     const supabaseAnonKey = devAuth?.anonKey || env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || ''
     const appName = env.VITE_APP_NAME || 'Xmail'
+    // The browser cannot reach the local login server by its internal name: it uses the
+    // page origin and the dev server forwards /auth/v1 (localhost, preview.skale.club).
+    const sameOriginAuth = devAuth !== null && isLocalDevelopment(env)
 
     // Built-in icons are bundled with every release. Custom runtime branding may
     // still come from R2, but the install metadata must not depend on a remote
@@ -55,7 +60,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     return {
         plugins: [
             react(),
-            appConfigPlugin({ supabaseUrl, supabaseAnonKey, appName, faviconUrl, appleTouchIconUrl: appleTouchIcon }),
+            appConfigPlugin({ supabaseUrl, supabaseAnonKey, appName, faviconUrl, appleTouchIconUrl: appleTouchIcon, sameOriginAuth }),
             VitePWA({
                 registerType: 'autoUpdate',
                 includeAssets: ['brand-mark.png', 'favicon.png', 'apple-touch-icon.png', 'pwa-icon-192.png', 'pwa-icon-512.png', 'pwa-maskable-192.png', 'pwa-maskable-512.png'],
@@ -142,6 +147,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
             port: 9000,
             host: '127.0.0.1',
             proxy: {
+                ...(sameOriginAuth ? { '/auth/v1': { target: supabaseUrl, changeOrigin: true } } : {}),
                 '/api/auth/identity': {
                     target: 'http://localhost:9001',
                     changeOrigin: false,

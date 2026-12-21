@@ -152,7 +152,12 @@ development Supabase project (secrets and native mailbox passwords are never cop
 process cannot send or receive real mail (mail servers off, fail-closed network guard, read-only
 attachment storage). See [`docs/dev-database-pull.md`](docs/dev-database-pull.md).
 
-**Development database selection (migration in progress):** `dev:server` forces
+**Development database (default since 2026-12-21):** the local PostgreSQL and login server on
+the home lab, selected by `XMAIL_DEV_SUPABASE_PROJECT_REF=local`, fictional data only, built by
+`npm run db:dev:setup`. See [`docs/local-dev-database.md`](docs/local-dev-database.md). The rest
+of this section describes the hosted Supabase alternative.
+
+**Hosted development database selection:** `dev:server` forces
 `NODE_ENV=development`. Both Drizzle pools require `XMAIL_DEV_SUPABASE_PROJECT_REF`
 and `XMAIL_DEV_DATABASE_URL`; optional `XMAIL_DEV_DIRECT_URL` must target that same
 approved Supabase development project. They never inherit `DATABASE_URL` or
