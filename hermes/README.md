@@ -5,6 +5,8 @@ mesmo Hetzner do xmail**, em container próprio, isolado do servidor de email, c
 LLM **externo** (sem GPU local) e teto de RAM pra nunca ameaçar o email.
 
 > **Status: IMPLANTADO em 2026-06-08.** Este doc descreve a instalação real em produção.
+>
+> Desde 2026-12-25 o [OpenClaw](../openclaw/README.md) roda no mesmo host, em `/opt/openclaw`, para comparação.
 
 ## Onde está
 

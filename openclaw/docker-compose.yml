@@ -1,0 +1,39 @@
+# OpenClaw next to Hermes on the shared Hetzner host (2 vCPU, 3.8 GB RAM), for a side-by-side trial.
+# It is not part of xmail and shares no network, volume, credential or Telegram bot with Hermes.
+services:
+  openclaw:
+    image: ghcr.io/openclaw/openclaw:2026.12.20
+    container_name: openclaw
+    restart: unless-stopped
+    command: ["node", "openclaw.mjs", "gateway", "--bind", "lan", "--port", "18789"]
+    env_file:
+      - ./openclaw.env
+    environment:
+      TZ: "America/New_York"
+      OPENCLAW_NO_AUTO_UPDATE: "1"
+      CLAWHUB_DISABLE_TELEMETRY: "1"
+    volumes:
+      - openclaw-data:/home/node/.openclaw
+      - openclaw-auth:/home/node/.config/openclaw
+    # Loopback only. The gateway token gives full control, so reach it through an SSH tunnel.
+    ports:
+      - "127.0.0.1:18789:18789"
+    # Email comes first: OpenClaw gets the leftovers and is the first process to be killed.
+    mem_limit: 1g
+    memswap_limit: 1536m
+    cpus: 0.75
+    cpu_shares: 256
+    oom_score_adj: 600
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  openclaw-data:
+  openclaw-auth:
