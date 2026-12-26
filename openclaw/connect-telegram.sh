@@ -12,6 +12,11 @@ echo
 { grep -v '^TELEGRAM_BOT_TOKEN=' openclaw.env || true; printf 'TELEGRAM_BOT_TOKEN=%s\n' "$token"; } > openclaw.env.new
 mv openclaw.env.new openclaw.env
 docker compose up -d
+# Registering the bot needs the gateway either up or stopped, not halfway through its start.
+for _ in $(seq 1 60); do
+  docker compose exec -T openclaw node -e 'fetch("http://127.0.0.1:18789/readyz").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))' && break
+  sleep 2
+done
 docker compose exec -T openclaw node openclaw.mjs channels add --channel telegram --use-env
 docker compose restart openclaw
 echo "Done. In about a minute, message the bot. It answers with a pairing code. Approve it with:"
