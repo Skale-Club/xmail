@@ -64,3 +64,9 @@ Additional deep-dive docs:
 
 If you are editing agent guidance, edit `CLAUDE.md`. Do not re-expand this file
 back into a duplicate.
+
+<!-- homelab-preview:v1 -->
+## Preview for the owner (home lab)
+
+On the home lab server, show this project at https://preview.skale.club/xmail/, never at a `localhost` address: the owner only has remote access. Run it on port 3380, under the path `/xmail`; port 3000 belongs to the shared gateway. Instructions: `/Workspace/Preview/README.md` on that server. If it does not open under this path yet, add the support described there.
+<!-- /homelab-preview -->
