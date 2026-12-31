@@ -29,7 +29,7 @@ test('owned pilot preserves business/native data, current admin proof and conser
   const admin=postgres(value,{max:1,prepare:false,onnotice(){}})
   let db,ownerCreated=false,targetCreated=false
   const roles=[],ids=Array.from({length:5},()=>randomUUID()),source=render('sql')
-  const tables=['users','organization_users',...Array.from({length:67},(_,i)=>'business_'+String(i).padStart(3,'0')),
+  const tables=['users','organization_users',...Array.from({length:69},(_,i)=>'business_'+String(i).padStart(3,'0')),
     'messages','deliveries','inbox_send_commands','outreach_emails']
   const url=new URL(value);url.username='xmail_owner';url.pathname='/xmail'
   try{
@@ -51,7 +51,7 @@ test('owned pilot preserves business/native data, current admin proof and conser
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/080_identity_browser_challenges.sql',import.meta.url),'utf8'))
     await db.unsafe(fs.readFileSync(new URL('../../supabase/migrations/082_owned_identity_session_lifetime.sql',import.meta.url),'utf8'))
     await db.unsafe(`CREATE SCHEMA supabase_migrations;CREATE TABLE supabase_migrations.schema_migrations(version text);
-      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,82)n;
+      INSERT INTO supabase_migrations.schema_migrations SELECT lpad(n::text,3,'0') FROM generate_series(1,83)n;
       REVOKE CREATE,TEMPORARY ON DATABASE xmail FROM PUBLIC;REVOKE CREATE ON SCHEMA public FROM PUBLIC;
       GRANT USAGE ON SCHEMA public TO xmail_runtime,xmail_staging_reader;
       GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO xmail_runtime;
@@ -72,7 +72,7 @@ test('owned pilot preserves business/native data, current admin proof and conser
         VALUES(${hash},${binding},${Math.floor(now.getTime()/1000)},${now},${new Date(now.getTime()+3600000)})`
     }
     const before=(await db.unsafe(source.snapshot))[0].jsonb_build_object
-    assert.equal(Object.keys(before.fingerprints).length,73)
+    assert.equal(Object.keys(before.fingerprints).length,75)
     await db.unsafe(withoutMarker(source.fence,'OWNED_ROLES_FENCED'))
     assert.deepEqual((await admin`SELECT rolcanlogin FROM pg_roles WHERE rolname IN ('xmail_runtime','xmail_staging_reader')`).map(x=>x.rolcanlogin),[false,false])
     const review={capturedAt:new Date().toISOString(),origin:'https://zzbudkfkcmqkavgwselc.supabase.co',users:ids.map((id,i)=>({id,disabled:i===4}))}

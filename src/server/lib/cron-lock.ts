@@ -58,6 +58,8 @@ export const KNOWN_LOCK_NAMES: readonly string[] = [
     'runDailyProspecting',
     'dmarc-reports-processor',
     'reply-alert-sweep', // jobs/replyAlerts.ts — Telegram alerts/reminders for campaign replies
+    'transactional-queue-processor', // jobs/processTransactional.ts
+    'transactional-bounces-processor', // jobs/processTransactional.ts
 ]
 
 /**

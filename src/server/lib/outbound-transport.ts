@@ -23,7 +23,9 @@
 
 import { promises as dns } from 'node:dns'
 import net from 'node:net'
+import { Readable } from 'node:stream'
 import nodemailer from 'nodemailer'
+import SMTPConnection from 'nodemailer/lib/smtp-connection'
 // nodemailer 10 ships its own declarations and exports these as named types; the
 // `nodemailer.Transporter` namespace form only existed in the @types/nodemailer stub.
 import type { SendMailOptions, Transporter } from 'nodemailer'
@@ -32,6 +34,8 @@ export interface OutboundDkim {
     domainName: string
     keySelector: string
     privateKey: string
+    /** Colon-separated list of headers to sign. Undefined keeps nodemailer's default list. */
+    headerFieldNames?: string
 }
 
 export type OutboundMode = 'relay' | 'direct'
@@ -259,6 +263,177 @@ export interface OutboundResult {
     via: string
 }
 
+// ---------------------------------------------------------------------------------------------
+// Safe MX mode (opt-in, used by the transactional queue).
+//
+// The default loop below moves to the next MX after ANY error, so a server that took the body and
+// never answered gets the message twice, and a 550 is repeated on every MX. In safe mode the next
+// MX is tried only after a transient failure that is proven to have happened before the body.
+//
+// nodemailer's `command` cannot prove that: in 10.0.1 a socket timeout, close or error reports
+// `command: 'CONN'` even after DATA (smtp-connection `_onTimeout`/`_onClose`/`_onSocketError`).
+// What does prove it is the message stream we hand to `SMTPConnection.send`: the library reads it
+// only after the server accepted DATA (or to drain it after an envelope refusal). No read, no byte
+// of the body can have left. Anything read counts as "body started".
+// ---------------------------------------------------------------------------------------------
+
+export interface SendOptions {
+    /** One recipient, one copy: see above. `mail.raw` and `mail.envelope` are required. */
+    safeMx?: boolean
+    /** Seams for tests; production uses port 25 and real MX lookups. */
+    port?: number
+    resolveMx?: (domain: string) => Promise<string[]>
+    timeouts?: { connection?: number; greeting?: number; socket?: number; total?: number }
+}
+
+const SAFE_TIMEOUTS = { connection: 15_000, greeting: 15_000, socket: 60_000, total: 120_000 }
+const SAFE_MAX_MX_HOSTS = 5
+
+export class SafeSendError extends Error implements StructuredSendFailure {
+    readonly code?: string
+    readonly responseCode?: number
+    readonly response?: string
+    readonly command?: string
+
+    /** `bodyStarted: false` is a proof that the message body never left this process. */
+    constructor(cause: unknown, readonly bodyStarted: boolean) {
+        super(cause instanceof Error ? cause.message : String(cause))
+        this.name = 'SafeSendError'
+        Object.assign(this, structuredFieldsOf(cause))
+    }
+}
+
+/**
+ * MX hosts for safe mode. Only "there is no such record" falls back to the domain itself; a failed
+ * lookup is a transient error, and a null MX (RFC 7505) is a permanent refusal.
+ */
+async function resolveMxStrict(domain: string): Promise<string[]> {
+    let records: Array<{ exchange: string; priority: number }>
+    try {
+        records = await dns.resolveMx(domain)
+    } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (code === 'ENODATA' || code === 'ENOTFOUND') return [domain]
+        throw Object.assign(new Error('MX lookup failed'), { code: 'EDNS' })
+    }
+    if (records.length === 0) return [domain]
+    const hosts = records.sort((a, b) => a.priority - b.priority).map((r) => r.exchange).filter((h) => h && h !== '.')
+    if (hosts.length === 0) {
+        throw Object.assign(new Error('Domain does not accept mail (null MX)'), {
+            responseCode: 556, response: '556 5.1.10 null MX',
+        })
+    }
+    return hosts
+}
+
+interface SafeAttempt {
+    connection: SMTPConnection.Options
+    auth?: { user: string; pass: string }
+    from: string
+    to: string
+    raw: Buffer
+    totalMs: number
+}
+
+function attemptOnce({ connection: options, auth, from, to, raw, totalMs }: SafeAttempt): Promise<string> {
+    return new Promise((resolve, reject) => {
+        let bodyStarted = false
+        let settled = false
+        const connection = new SMTPConnection(options)
+        const body = new Readable({
+            read() {
+                bodyStarted = true
+                this.push(raw)
+                this.push(null)
+            },
+        })
+        const fail = (error: unknown) => {
+            if (settled) return
+            settled = true
+            clearTimeout(deadline)
+            const failure = new SafeSendError(error, bodyStarted)
+            connection.close()
+            reject(failure)
+        }
+        const deadline = setTimeout(() => fail(Object.assign(new Error('Send deadline exceeded'), { code: 'ETIMEDOUT' })), totalMs)
+        // Kept for the whole life of the connection: a late socket error must never be unhandled.
+        connection.on('error', fail)
+        connection.on('end', () => fail(Object.assign(new Error('Connection ended'), { code: 'ECONNECTION' })))
+
+        const send = () => connection.send({ from, to: [to] }, body, (error, info) => {
+            if (error) return fail(error)
+            if (settled) return
+            settled = true
+            clearTimeout(deadline)
+            connection.quit()
+            resolve(info?.response ?? '')
+        })
+        connection.connect((connectError) => {
+            if (connectError) return fail(connectError)
+            if (!auth) return send()
+            connection.login({ user: auth.user, pass: auth.pass }, (authError) => (authError ? fail(authError) : send()))
+        })
+    })
+}
+
+async function sendSafely(
+    mail: SendMailOptions,
+    recipient: string,
+    env: NodeJS.ProcessEnv,
+    options: SendOptions,
+): Promise<OutboundResult> {
+    const from = mail.envelope?.from as string | undefined
+    const raw = mail.raw
+    if (!from || !Buffer.isBuffer(raw)) throw new Error('sendOutbound: safe mode needs a raw message and an envelope')
+    const timeouts = { ...SAFE_TIMEOUTS, ...options.timeouts }
+    const common = {
+        name: heloName(env),
+        connectionTimeout: timeouts.connection,
+        greetingTimeout: timeouts.greeting,
+        socketTimeout: timeouts.socket,
+    }
+
+    if (isRelayConfigured(env)) {
+        const port = parseInt(env.SMTP_PORT || '587')
+        const response = await attemptOnce({
+            connection: { ...common, host: env.SMTP_HOST, port, secure: port === 465 },
+            auth: { user: env.SMTP_USER as string, pass: env.SMTP_PASS ?? '' },
+            from, to: recipient, raw, totalMs: timeouts.total,
+        })
+        return { response, via: 'relay' }
+    }
+
+    const deadline = Date.now() + timeouts.total
+    let mxHosts: string[]
+    try {
+        mxHosts = await (options.resolveMx ?? resolveMxStrict)(domainOfAddress(recipient))
+    } catch (error) {
+        throw new SafeSendError(error, false)
+    }
+
+    let lastError = new SafeSendError(new Error('No MX host to try'), false)
+    for (const mxHost of mxHosts.slice(0, SAFE_MAX_MX_HOSTS)) {
+        const remaining = deadline - Date.now()
+        if (remaining <= 0) break
+        try {
+            const host = await resolveDirectConnectHost(mxHost)
+            const response = await attemptOnce({
+                connection: {
+                    ...common, host, port: options.port ?? 25, secure: false,
+                    tls: { rejectUnauthorized: false, servername: mxHost },
+                },
+                from, to: recipient, raw, totalMs: remaining,
+            })
+            return { response, via: mxHost }
+        } catch (error) {
+            lastError = error instanceof SafeSendError ? error : new SafeSendError(error, false)
+            const permanent = (lastError.responseCode ?? 0) >= 500
+            if (lastError.bodyStarted || permanent) break
+        }
+    }
+    throw lastError
+}
+
 /**
  * Envia `mail` para todos os destinatários de `recipients`.
  *
@@ -272,8 +447,13 @@ export async function sendOutbound(
     recipients: string[],
     dkim?: OutboundDkim,
     env: NodeJS.ProcessEnv = process.env,
+    options: SendOptions = {},
 ): Promise<OutboundResult> {
     if (recipients.length === 0) throw new Error('sendOutbound: no recipients')
+    if (options.safeMx) {
+        if (recipients.length !== 1 || dkim) throw new Error('sendOutbound: safe mode takes one recipient and pre-signed bytes')
+        return sendSafely(mail, recipients[0], env, options)
+    }
 
     if (isRelayConfigured(env)) {
         const info = await relayTransport(dkim, env).sendMail(mail)

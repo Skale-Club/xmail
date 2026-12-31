@@ -6,6 +6,7 @@ import {
     boolean,
     integer,
     bigint,
+    pgSequence,
     numeric,
     jsonb,
     pgEnum,
@@ -3103,4 +3104,51 @@ export const micrositeProvisioningAudit = pgTable('microsite_provisioning_audit'
     outcome: text('outcome').$type<'success' | 'denied' | 'failed'>().notNull(),
     detail: jsonb('detail').default({}).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+// Transactional e-mail queue (migration 083, docs/transactional-mail.md)
+export const transactionalEventSeq = pgSequence('transactional_event_seq')
+
+export const transactionalMessages = pgTable('transactional_messages', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id').references(() => organizations.id, { onDelete: 'cascade' }).notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    contentHash: text('content_hash').notNull(),
+    fromEmail: text('from_email').notNull(),
+    recipient: text('recipient').notNull(),
+    subject: text('subject').notNull(),
+    html: text('html'),
+    text: text('text'),
+    unsubscribeUrl: text('unsubscribe_url').notNull(),
+    messageId: text('message_id').notNull(),
+    status: text('status').notNull().default('queued'), // queued | sending | delivered_to_server | retry | failed | uncertain
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    lastCode: text('last_code'),
+    lastResponse: text('last_response'),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    bouncedAt: timestamp('bounced_at', { withTimezone: true }),
+    suppressed: boolean('suppressed').notNull().default(false),
+    eventSeq: bigint('event_seq', { mode: 'bigint' }),
+    eventAt: timestamp('event_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+    orgKeyUnique: uniqueIndex('transactional_messages_org_key_unique').on(table.organizationId, table.idempotencyKey),
+    messageIdUnique: uniqueIndex('transactional_messages_message_id_unique').on(table.messageId),
+    eventSeqUnique: uniqueIndex('transactional_messages_event_seq_unique').on(table.eventSeq),
+    orgCreatedIdx: index('transactional_messages_org_created_idx').on(table.organizationId, table.createdAt),
+    dueIdx: index('transactional_messages_due_idx').on(table.organizationId, table.nextAttemptAt)
+        .where(sql`status IN ('queued', 'retry')`),
+    sendingIdx: index('transactional_messages_sending_idx').on(table.organizationId, table.lockedAt)
+        .where(sql`status = 'sending'`),
+}))
+
+export const transactionalQueueState = pgTable('transactional_queue_state', {
+    organizationId: uuid('organization_id').primaryKey().references(() => organizations.id, { onDelete: 'cascade' }),
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
+    pauseReason: text('pause_reason'),
+    resumedAt: timestamp('resumed_at', { withTimezone: true }),
 })

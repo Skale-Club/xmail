@@ -40,7 +40,7 @@ Push is fire-and-forget: it never delays or fails mail delivery. Every failure i
 ## Keys and storage
 
 No secret has to be configured and no table was added. **Why:** the owned Postgres backup, its offsite
-restore proof and the cutover/maintenance guards pin the exact schema (77 public tables, 81 migrations;
+restore proof and the cutover/maintenance guards pin the exact schema (79 public tables, 83 migrations;
 `scripts/ops/xmail-owned-backup.py`, `scripts/ops/prepare-xmail-*.py`, `src/server/staging-http.ts`). A new
 table would fail the nightly backup until both hosts are updated, which is a bigger change than this feature.
 

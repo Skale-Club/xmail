@@ -28,7 +28,7 @@ database.username = 'xmail_staging_reader'; database.password = randomUUID()
 const env = { NODE_ENV: 'test', XMAIL_STAGING_HTTP_ONLY: 'true', XMAIL_STAGING_DATABASE_URL: database.href,
     XMAIL_STAGING_ORIGIN: 'http://127.0.0.1:0', XMAIL_GOOGLE_AUTH_ENABLED: 'false', GOOGLE_AUTH_ENABLED: 'false' }
 const safeProof = () => ({ database: 'xmail', current_role: 'xmail_staging_reader', session_role: 'xmail_staging_reader', read_only: 'on',
-    login: true, bypass_rls: true, memberships: 0, tables: 77, readable: 77, business_tables: 73, identity_rls: 4,
+    login: true, bypass_rls: true, memberships: 0, tables: 79, readable: 79, business_tables: 75, identity_rls: 4,
     identity_tables: ['xmail_identity_bindings', 'xmail_identity_browser_challenges', 'xmail_identity_owned_sessions', 'xmail_identity_user_controls'],
     superuser: false, create_db: false, create_role: false,
     replication: false, owns_database: false, owns_tables: false, create_schema: false, create_database: false, temp_database: false,

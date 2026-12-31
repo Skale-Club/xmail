@@ -25,7 +25,7 @@ import { existsSync } from 'fs'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import { eq } from 'drizzle-orm'
-import { closeDatabaseConnection, db } from '../db'
+import { closeDatabaseConnection, db, queryClient } from '../db'
 import { users } from '../db/schema'
 import authRoutes from './routes/auth'
 import { createIdentityRouter } from './routes/identity'
@@ -61,6 +61,9 @@ import { runReadinessChecks } from './lib/health'
 import { getMailTLSOptions } from './lib/mail-tls'
 import { createApiAuthMiddleware } from './lib/api-auth'
 import { describeServiceAuthState } from './lib/service-auth'
+import { createTransactionalRouter } from './routes/transactional'
+import { describeTransactionalState } from './lib/transactional/config'
+import { createTransactionalStore } from './lib/transactional/store'
 import { installAlerting } from './lib/install-alerting'
 import { ensureTelegramWebhook, handleTelegramUpdate, telegramWebhookPath, telegramWebhookSecret } from './lib/telegram-approvals'
 import { startDbLivenessWatchdog, type DbLivenessWatchdog } from './lib/db-liveness'
@@ -329,6 +332,15 @@ app.use('/api', createApiAuthMiddleware())
     }
 }
 
+{
+    const transactional = describeTransactionalState()
+    if (transactional.partial) {
+        console.warn(
+            `⚠️  Transactional e-mail is partially configured — the route is CLOSED and no job runs. Missing or invalid: ${transactional.missing.join(', ')}`,
+        )
+    }
+}
+
 type MailServer = { start: () => void; close: () => Promise<void> }
 let runningSmtpServer: MailServer | null = null
 let runningImapServer: MailServer | null = null
@@ -356,6 +368,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 // The sending guards read the provisioned domains from memory, so load them before serving.
 startMicrositeProtectedDomainRefresh()
 app.use('/api/provisioning/v1', createProvisioningRouter({ store: createDrizzleProvisioningStore(), loadConfigFromDb: loadProvisioningConfigFromDb }))
+app.use('/api/transactional', createTransactionalRouter({ store: createTransactionalStore(queryClient) }))
 app.use('/api/auth', authRoutes)
 app.use('/api/users', userRoutes)
 app.use('/api/organizations', organizationRoutes)

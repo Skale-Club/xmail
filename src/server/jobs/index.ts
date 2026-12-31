@@ -22,6 +22,8 @@ import { runAlertWatchdog } from './alertWatchdog'
 import { runDmarcReportsProcessorWithLock } from './processDmarcReports'
 import { runReplyAlertsWithLock } from './replyAlerts'
 import { runWithLock } from '../lib/cron-lock'
+import { resolveTransactionalConfig } from '../lib/transactional/config'
+import { runTransactionalBouncesWithLock, runTransactionalQueueWithLock } from './processTransactional'
 
 import { dailyOutreachDigest } from './dailyOutreachDigest'
 import { createLogger } from '../lib/logger'
@@ -351,6 +353,23 @@ export function startJobs(): void {
             }, 'replyAlerts failed')
         })
     })
+
+    // Transactional e-mail queue (docs/transactional-mail.md). Scheduled only when its settings
+    // are complete.
+    const transactional = resolveTransactionalConfig()
+    if (transactional) {
+        const failed = (action: string) => (err: unknown) => {
+            // Code only: a database or SMTP message can carry an address.
+            const code = (err as { code?: unknown })?.code
+            log.error({ action, code: typeof code === 'string' ? code : 'unknown' }, 'transactional job failed')
+        }
+        cron.schedule('* * * * *', () => {
+            runTransactionalQueueWithLock(transactional).catch(failed('transactional.queue_failed'))
+        })
+        cron.schedule('*/5 * * * *', () => {
+            runTransactionalBouncesWithLock(transactional).catch(failed('transactional.bounces_failed'))
+        })
+    }
 
     log.info({
         action: 'outreach.jobs.scheduler_ready',

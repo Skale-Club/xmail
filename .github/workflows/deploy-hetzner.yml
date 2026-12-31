@@ -234,6 +234,11 @@ jobs:
               -e XMAIL_PROVISIONING_API_KEY="${{ secrets.XMAIL_PROVISIONING_API_KEY }}" \
               -e XMAIL_PROVISIONING_ORG_ID="${{ secrets.XMAIL_PROVISIONING_ORG_ID }}" \
               -e XMAIL_PROVISIONING_DELEGATE_USER_IDS="${{ secrets.XMAIL_PROVISIONING_DELEGATE_USER_IDS }}" \
+              -e XMAIL_TRANSACTIONAL_API_KEY="${{ secrets.XMAIL_TRANSACTIONAL_API_KEY }}" \
+              -e XMAIL_TRANSACTIONAL_ORG_ID="${{ secrets.XMAIL_TRANSACTIONAL_ORG_ID }}" \
+              -e XMAIL_TRANSACTIONAL_FROM_EMAIL="${{ secrets.XMAIL_TRANSACTIONAL_FROM_EMAIL }}" \
+              -e XMAIL_TRANSACTIONAL_FROM_NAME="${{ secrets.XMAIL_TRANSACTIONAL_FROM_NAME }}" \
+              -e XMAIL_TRANSACTIONAL_DAILY_LIMIT="${{ secrets.XMAIL_TRANSACTIONAL_DAILY_LIMIT }}" \
               -e XPHERE_EVENTS_URL="${{ secrets.XPHERE_EVENTS_URL }}" \
               -e XPHERE_EVENTS_API_KEY="${{ secrets.XPHERE_EVENTS_API_KEY }}" \
               -e APOLLO_API_KEY="${{ secrets.APOLLO_API_KEY }}" \
@@ -417,6 +422,11 @@ jobs:
                   -e XMAIL_PROVISIONING_API_KEY="${{ secrets.XMAIL_PROVISIONING_API_KEY }}" \
                   -e XMAIL_PROVISIONING_ORG_ID="${{ secrets.XMAIL_PROVISIONING_ORG_ID }}" \
                   -e XMAIL_PROVISIONING_DELEGATE_USER_IDS="${{ secrets.XMAIL_PROVISIONING_DELEGATE_USER_IDS }}" \
+                  -e XMAIL_TRANSACTIONAL_API_KEY="${{ secrets.XMAIL_TRANSACTIONAL_API_KEY }}" \
+                  -e XMAIL_TRANSACTIONAL_ORG_ID="${{ secrets.XMAIL_TRANSACTIONAL_ORG_ID }}" \
+                  -e XMAIL_TRANSACTIONAL_FROM_EMAIL="${{ secrets.XMAIL_TRANSACTIONAL_FROM_EMAIL }}" \
+                  -e XMAIL_TRANSACTIONAL_FROM_NAME="${{ secrets.XMAIL_TRANSACTIONAL_FROM_NAME }}" \
+                  -e XMAIL_TRANSACTIONAL_DAILY_LIMIT="${{ secrets.XMAIL_TRANSACTIONAL_DAILY_LIMIT }}" \
                   -e XPHERE_EVENTS_URL="${{ secrets.XPHERE_EVENTS_URL }}" \
                   -e XPHERE_EVENTS_API_KEY="${{ secrets.XPHERE_EVENTS_API_KEY }}" \
                   -e APOLLO_API_KEY="${{ secrets.APOLLO_API_KEY }}" \
