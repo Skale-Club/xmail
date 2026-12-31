@@ -203,7 +203,7 @@ describe('worker', () => {
         smtp.mode = 'rcpt451'
         const queued = await accept()
         await run()
-        let current = await row(queued.id)
+        const current = await row(queued.id)
         expect(current).toMatchObject({ status: 'retry', attempts: 1, last_code: 'smtp_451' })
         expect(current.last_response).not.toContain('@')
         clock += 5 * 60_000
