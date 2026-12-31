@@ -78,6 +78,11 @@ export function createApiAuthMiddleware(): RequestHandler {
         if (path === '/api/provisioning/v1' || path.startsWith('/api/provisioning/v1/')) {
             return next()
         }
+        // Transactional e-mail route: same arrangement, its own bearer key inside
+        // routes/transactional.ts (503 when unconfigured, 401 on a bad token).
+        if (path === '/api/transactional' || path.startsWith('/api/transactional/')) {
+            return next()
+        }
         if (req.method === 'GET' && PUBLIC_GET_PREFIXES.some((p) => path.startsWith(p))) {
             return next()
         }

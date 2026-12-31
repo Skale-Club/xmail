@@ -45,6 +45,7 @@ function signWithNodemailerDkim(raw: Buffer, dkim: OutboundDkim): Promise<Buffer
             domainName: dkim.domainName,
             keySelector: dkim.keySelector,
             privateKey: dkim.privateKey,
+            headerFieldNames: dkim.headerFieldNames,
         })
         const chunks: Buffer[] = []
         const stream = signer.sign(raw)

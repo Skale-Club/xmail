@@ -13,7 +13,7 @@ import secrets
 import stat
 import sys
 
-LIBRARY_SHA = 'd6c7bc882bdca29c5d62e5dc931ae1751cf4bd9c4a4f9adca488a11f08154282'
+LIBRARY_SHA = '4258aee3abe65ed90cf3467c3bf18c1245655958767a9a340e49a726c779584e'
 UUID = r'[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
 
 AUTH_REVIEW_JS = r'''
@@ -104,7 +104,7 @@ def validate_snapshot(value):
     ids = value['ids']
     require(isinstance(ids, list) and 0 < len(ids) <= 1000 and len(set(ids)) == len(ids)
         and all(re.fullmatch(UUID, x) for x in ids))
-    require(len(value['schema']['tables']) == 73 and set(value['schema']['tables']) == set(value['fingerprints'])
+    require(len(value['schema']['tables']) == 75 and set(value['schema']['tables']) == set(value['fingerprints'])
         and value['fingerprints']['users']['count'] == len(ids) and type(value['unsafeDispatches']) is int and value['unsafeDispatches'] == 0)
     require(all(type(x['count']) is int and x['count'] >= 0 and re.fullmatch(r'[a-f0-9]{64}', x['sha256']) for x in value['fingerprints'].values()))
     require(isinstance(value['controls'], list) and all(x['user_id'] in ids for x in value['controls']))

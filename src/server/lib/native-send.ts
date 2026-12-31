@@ -21,7 +21,10 @@ import { allocateUidForNewMessage } from './move-messages'
 import { publishMailboxEvent } from './mailbox-events'
 import { getDkimConfigForEmail, toNodemailerDkim } from './dkim'
 import { shouldSkipOwnDkimForRelay } from './relay-dkim-policy'
-import { describeOutbound, describeSendFailure, isRelayConfigured, sendOutbound } from './outbound-transport'
+import {
+    describeOutbound, describeSendFailure, isRelayConfigured, sendOutbound,
+    type OutboundResult, type SendOptions,
+} from './outbound-transport'
 import { signAndSelfVerify, type SignAndSelfVerifyOptions } from './dkim-self-verify'
 import { jsonbParam } from './jsonb'
 
@@ -41,6 +44,33 @@ export interface StoreMessageData {
     attachments: object[]
 }
 
+/** `requireDkim` and there is no key, or our own signing would be skipped. Nothing was sent. */
+export class DkimUnavailableError extends Error {
+    constructor() {
+        super('No DKIM signature available for the sender domain')
+        this.name = 'DkimUnavailableError'
+    }
+}
+
+/** A quiet-mode failure before the transport was reached. Nothing was sent. */
+export class NotSentError extends Error {
+    constructor(cause: unknown) {
+        super(cause instanceof Error ? cause.message : String(cause))
+        this.name = 'NotSentError'
+    }
+}
+
+export interface RelayOptions extends SignAndSelfVerifyOptions {
+    /** Refuse to send unsigned mail (throws DkimUnavailableError). */
+    requireDkim?: boolean
+    /** Headers to sign instead of nodemailer's default list. */
+    signHeaders?: string
+    /** No addresses and no raw errors in logs; failures before the transport become NotSentError. */
+    quiet?: boolean
+    /** Forwarded to sendOutbound (safe MX mode). */
+    outbound?: SendOptions
+}
+
 /**
  * Relay outbound email through the configured system SMTP relay, or attempt direct
  * delivery when none is configured. DKIM-signs using the sender domain's key when
@@ -51,16 +81,52 @@ export async function relayMessage(
     toAddresses: string[],
     rawEmail: Buffer,
     /**
-     * Forwarded to `signAndSelfVerify`'s mailauth call. Production callers omit this (real
-     * DNS). Tests inject a fake resolver so the self-verification this function performs can
+     * `resolver` is forwarded to `signAndSelfVerify`'s mailauth call. Production callers omit it
+     * (real DNS). Tests inject a fake resolver so the self-verification this function performs can
      * be exercised against a throwaway keypair without a network — see native-send.test.ts.
      */
-    dkimVerifyOptions?: SignAndSelfVerifyOptions
-): Promise<void> {
+    options: RelayOptions = {}
+): Promise<OutboundResult | void> {
+    let signed: Buffer
+    try {
+        signed = await signForRelay(fromAddress, rawEmail, options)
+    } catch (error) {
+        if (!options.quiet || error instanceof DkimUnavailableError) throw error
+        throw new NotSentError(error)
+    }
+
+    if (!options.quiet) {
+        console.log(`[Send:Relay] Using ${describeOutbound()}`)
+        console.log(`[Send:Relay] Envelope: from=${fromAddress} to=[${toAddresses.join(', ')}]`)
+    }
+    try {
+        // dkim is intentionally NOT passed to sendOutbound here: `signed` already
+        // carries our signature (or is unsigned-by-design when dkim was undefined). Passing
+        // dkim again would make the transport sign it a second time.
+        const mail = { envelope: { from: fromAddress, to: toAddresses }, raw: signed }
+        const result = options.outbound
+            ? await sendOutbound(mail, toAddresses, undefined, process.env, options.outbound)
+            : await sendOutbound(mail, toAddresses)
+        if (!options.quiet) console.log(`[Send:Relay] SUCCESS via ${result.via}:`, result.response)
+        return result
+    } catch (sendErr) {
+        // Entrega direta falha por porta 25 bloqueada, PTR errado ou recusa do destino. Propagar
+        // é essencial: quem chama grava o erro e o alerta de silêncio enxerga a queda.
+        // A razão vem PRIMEIRO: o alerta de pico agrupa pelos primeiros 80 caracteres, e antes
+        // ele só dizia "FAILED via direct delivery as mx.skale.club:" — o porquê ficava cortado.
+        if (!options.quiet) console.error(`[Send:Relay] FAILED (${describeSendFailure(sendErr)}) via ${describeOutbound()}:`, sendErr)
+        throw sendErr
+    }
+}
+
+async function signForRelay(fromAddress: string, rawEmail: Buffer, options: RelayOptions): Promise<Buffer> {
     const usingRelay = isRelayConfigured()
     const skipOwnDkim = usingRelay && shouldSkipOwnDkimForRelay(process.env.SMTP_HOST)
     const dkimConfig = skipOwnDkim ? null : await getDkimConfigForEmail(fromAddress)
-    const dkim = dkimConfig ? toNodemailerDkim(dkimConfig) : undefined
+    const dkim = dkimConfig
+        ? { ...toNodemailerDkim(dkimConfig), ...(options.signHeaders ? { headerFieldNames: options.signHeaders } : {}) }
+        : undefined
+    if (!dkim && options.requireDkim) throw new DkimUnavailableError()
     if (skipOwnDkim) {
         console.log(`[Send:Relay] Own DKIM skipped: relay ${process.env.SMTP_HOST} rewrites the body and signs on its own (NATIVE_DKIM_SIGN=always to override)`)
     } else if (!dkim) {
@@ -73,36 +139,18 @@ export async function relayMessage(
     // it recorded that we INTENDED to sign, never whether the signature actually verifies.
     // signAndSelfVerify signs with the same Nodemailer DKIM signer the transport would have
     // used, then checks the result with mailauth's dkimVerify — the bytes handed to
-    // sendOutbound below are the ones that were actually measured, not just requested. A
+    // sendOutbound are the ones that were actually measured, not just requested. A
     // message that fails its own verification will not pass Gmail's, so it is never sent.
-    const selfCheck = await signAndSelfVerify(rawEmail, dkim, dkimVerifyOptions)
+    const selfCheck = await signAndSelfVerify(rawEmail, dkim, { resolver: options.resolver })
     if (!selfCheck.verified) {
-        console.error(`[Send:Relay] DKIM self-verification FAILED for ${fromAddress} (domain=${dkim?.domainName} selector=${dkim?.keySelector}): ${selfCheck.reason}`)
-        throw new Error(`DKIM self-verification failed for ${fromAddress}: ${selfCheck.reason}`)
+        const sender = options.quiet ? 'the transactional sender' : fromAddress
+        console.error(`[Send:Relay] DKIM self-verification FAILED for ${sender} (domain=${dkim?.domainName} selector=${dkim?.keySelector}): ${selfCheck.reason}`)
+        throw new Error(`DKIM self-verification failed for ${sender}: ${selfCheck.reason}`)
     }
     if (dkim) {
         console.log(`[Send:Relay] DKIM verified: d=${dkim.domainName} s=${dkim.keySelector} — ${selfCheck.reason}`)
     }
-
-    console.log(`[Send:Relay] Using ${describeOutbound()}`)
-    console.log(`[Send:Relay] Envelope: from=${fromAddress} to=[${toAddresses.join(', ')}]`)
-    try {
-        // dkim is intentionally NOT passed to sendOutbound here: selfCheck.raw already
-        // carries our signature (or is unsigned-by-design when dkim was undefined). Passing
-        // dkim again would make the transport sign it a second time.
-        const result = await sendOutbound(
-            { envelope: { from: fromAddress, to: toAddresses }, raw: selfCheck.raw },
-            toAddresses,
-        )
-        console.log(`[Send:Relay] SUCCESS via ${result.via}:`, result.response)
-    } catch (sendErr) {
-        // Entrega direta falha por porta 25 bloqueada, PTR errado ou recusa do destino. Propagar
-        // é essencial: quem chama grava o erro e o alerta de silêncio enxerga a queda.
-        // A razão vem PRIMEIRO: o alerta de pico agrupa pelos primeiros 80 caracteres, e antes
-        // ele só dizia "FAILED via direct delivery as mx.skale.club:" — o porquê ficava cortado.
-        console.error(`[Send:Relay] FAILED (${describeSendFailure(sendErr)}) via ${describeOutbound()}:`, sendErr)
-        throw sendErr
-    }
+    return selfCheck.raw
 }
 
 /**
