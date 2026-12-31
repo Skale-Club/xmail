@@ -21,8 +21,10 @@ Without all three required values, or with an invalid limit, the feature is clos
 answers 503 and no job is scheduled. A partial configuration logs a warning at startup naming
 the missing variables.
 
-In the owned runtime mode the container environment comes from the host file
-`/opt/xmail/owned-runtime-ops/production-base.env`, so the variables must be added there too.
+In production the settings come from one host file, `/etc/xmail-transactional.env` (root, mode 0600,
+one `NAME=value` per line, no quotes). The deploy script checks it and passes it to the container.
+Do not add them to `/opt/xmail/owned-runtime-ops/production-base.env`: the deploy policy requires that
+file to equal the environment of the container it replaces, so a new name there refuses the release.
 
 ## Contract
 
@@ -113,11 +115,11 @@ breaker only looks at outcomes that came later.
    that run them, at the same time, or the nightly owned backup fails.
 3. Make sure the sender domain has a DKIM key in Xmail and published DNS, and create the native
    mailbox for the sender address, owned by a member of the organization.
-4. Set the secrets (and `production-base.env` in owned mode).
+4. Write `/etc/xmail-transactional.env` on the host.
 5. Deploy.
 
 ## Switching off
 
-Unset `XMAIL_TRANSACTIONAL_API_KEY` (or any required value) and redeploy. The route answers 503
+Move `/etc/xmail-transactional.env` away and redeploy (a file with a missing value refuses the deploy). The route answers 503
 and the jobs are not scheduled. Queued messages stay in the table; if the feature is switched on
 again, those past their deadline become `expired` and the rest are sent.
