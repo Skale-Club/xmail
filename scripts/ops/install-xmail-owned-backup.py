@@ -20,14 +20,18 @@ Description=Xmail owned SQL encrypted offsite backup and isolated restore proof
 After=docker.service network-online.target
 Requires=docker.service
 Wants=network-online.target
+StartLimitIntervalSec=5h
+StartLimitBurst=8
 
 [Service]
 Type=oneshot
+Restart=on-failure
+RestartSec=20min
 User=root
 Group=root
 UMask=0077
 ExecStart=/usr/bin/python3 -B /opt/xmail/owned-backup-ops/code/xmail-owned-backup.py --backup
-TimeoutStartSec=650
+TimeoutStartSec=1550
 CPUQuota=50%
 MemoryMax=256M
 Nice=10

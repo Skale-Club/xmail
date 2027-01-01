@@ -76,7 +76,7 @@ class OwnedBackupGuards(unittest.TestCase):
         for name in ['guard','recipient','cms_algorithms','rename_new','digest']:self.assertTrue(callable(c[name]))
         self.assertNotIn('action',c);self.assertNotIn('packet',c)
 
-    def test_manifest_uses_all_79_tables_full_row_fingerprints_and_83_ledger(self):
+    def test_manifest_accepts_later_migrations_but_never_lost_tables_or_ledger_rows(self):
         m,_=self.libraries();sql=backup.manifest_sql(m)
         self.assertNotIn('relname NOT IN',sql)
         self.assertIn('to_jsonb(t)',sql);self.assertIn('supabase_migrations.schema_migrations',sql)
@@ -84,7 +84,12 @@ class OwnedBackupGuards(unittest.TestCase):
         values={'schema':{'tables':{n:'a'*64 for n in names}},
             'fingerprints':{n:{'count':0,'sha256':'b'*64} for n in names},'ledger':{'count':83,'sha256':'c'*64},'policyRoles':['authenticated']}
         backup.validate_manifest(values)
-        for change in [{'ledger':{'count':80,'sha256':'c'*64}},{'policyRoles':['unreviewed_role']},{'fingerprints':{}}]:
+        grown=names+['added_by_a_later_migration']
+        backup.validate_manifest({**values,'schema':{'tables':{n:'a'*64 for n in grown}},
+            'fingerprints':{n:{'count':0,'sha256':'b'*64} for n in grown},'ledger':{'count':84,'sha256':'c'*64}})
+        fewer=names[:-1]
+        for change in [{'schema':{'tables':{n:'a'*64 for n in fewer}},'fingerprints':{n:{'count':0,'sha256':'b'*64} for n in fewer}},
+                {'ledger':{'count':True,'sha256':'c'*64}},{'ledger':{'count':82,'sha256':'c'*64}},{'policyRoles':['unreviewed_role']},{'fingerprints':{}}]:
             with self.assertRaises(ValueError):backup.validate_manifest({**values,**change})
 
     def test_manifest_mismatch_reports_only_bounded_component_counts_and_booleans(self):
@@ -140,10 +145,41 @@ class OwnedBackupGuards(unittest.TestCase):
         self.assertIn('--read-only',args)
         self.assertNotIn('--volume',args);self.assertNotIn('--mount',args);self.assertNotIn('-p',args)
 
+    def test_restore_space_grows_with_the_database_and_skips_disposable_wal(self):
+        mib=1024*1024
+        self.assertEqual(backup.restore_budget(1),(512*mib,768))
+        data,memory=backup.restore_budget(100*mib)
+        self.assertEqual((data,memory),(512*mib,768))
+        data,memory=backup.restore_budget(1000*mib)
+        self.assertEqual((data,memory),(2112*mib,2368))
+        for size in range(0,backup.MAX_DATABASE,96*mib):
+            data,memory=backup.restore_budget(size)
+            self.assertGreaterEqual(data,size*2+64*mib);self.assertEqual(memory*mib-data,256*mib)
+        args=backup.restore_arguments('offline-container','offline-operation',data,memory)
+        self.assertIn('/var/lib/postgresql/data:rw,size='+str(data),args)
+        self.assertEqual(args[args.index('--memory')+1],str(memory)+'m')
+        self.assertIn('wal_level=minimal',args);self.assertIn('max_wal_senders=0',args)
+
+    def test_time_limits_nest_so_the_outer_one_never_fires_first(self):
+        self.assertLess(backup.QUERY_SECONDS+backup.RESTORE_SECONDS,backup.RECEIVER_SECONDS)
+        self.assertLess(backup.RECEIVER_SECONDS,backup.RUN_SECONDS)
+
+    def test_stale_swap_never_refuses_the_backup_but_low_memory_or_disk_does(self):
+        def check(available,swap_free,free=4*1024**3,kind=b'ext2/ext3\n'):
+            text='MemTotal:        3911000 kB\nMemAvailable:    '+str(available)+' kB\nSwapTotal:       2097148 kB\nSwapFree:        '+str(swap_free)+' kB\n'
+            with patch.object(backup.Path,'read_text',return_value=text),patch.object(backup.shutil,'disk_usage',return_value=SimpleNamespace(free=free)):
+                backup.source_capacity(SimpleNamespace(call=lambda *_:kind))
+        # Real refused nights: 2026-12-24, 26, 27, 29 and 31 (MB available, MB of swap used).
+        for available,used in [(1806,609),(1231,1050),(1969,878),(1866,544),(1941,635)]:
+            check(available*1024,2097148-used*1024)
+        check(786432,0)
+        for refused in [lambda:check(786431,2097148),lambda:check(1900000,2097148,3*1024**3-1),lambda:check(1900000,2097148,kind=b'tmpfs\n')]:
+            with self.assertRaises(ValueError):refused()
+
     def test_restore_refuses_less_than_two_gib_available_before_any_container_access(self):
         fake=SimpleNamespace(inspect=lambda *_:self.fail('No container access before memory admission'))
         with patch.object(backup.shutil,'disk_usage',return_value=SimpleNamespace(free=2*1024**3)),patch('builtins.open',return_value=io.StringIO('MemAvailable: 2097151 kB\n')):
-            with self.assertRaises(ValueError):backup.restore(fake,{},Path('/unused'),{},'offline')
+            with self.assertRaises(ValueError):backup.restore(fake,{},Path('/unused'),{},'offline',1)
 
     def test_restore_query_reports_only_valid_sqlstate_and_propagates_it(self):
         fake=SimpleNamespace(json_result=lambda value:json.loads(value))
@@ -166,9 +202,9 @@ class OwnedBackupGuards(unittest.TestCase):
     def test_packet_refuses_wrong_app_path_hash_limits_replay_and_nonboolean_numeric_types(self):
         now=dt.datetime.now(dt.timezone.utc)
         value={'version':2,'app':'xmail','operation':'owned-20261104T200000Z-'+'a'*16,'archiveSha256':'a'*64,'archiveBytes':1024,
-            'cipherSha256':'b'*64,'cipherBytes':2048,'recipientDerSha256':backup.RECIPIENT_SHA,'createdAt':now.isoformat()}
+            'cipherSha256':'b'*64,'cipherBytes':2048,'databaseBytes':4096,'recipientDerSha256':backup.RECIPIENT_SHA,'createdAt':now.isoformat()}
         self.assertEqual(backup.packet(value),value)
-        for change in [{'app':'xkedule'},{'operation':'../../outside'},{'version':True},{'archiveBytes':True},{'cipherBytes':backup.MAX+1},
+        for change in [{'app':'xkedule'},{'operation':'../../outside'},{'version':True},{'archiveBytes':True},{'cipherBytes':backup.MAX+1},{'databaseBytes':0},{'databaseBytes':True},{'databaseBytes':backup.MAX_DATABASE+1},
             {'archiveSha256':"';DROP"},{'recipientDerSha256':'0'*64},{'createdAt':(now-dt.timedelta(seconds=901)).isoformat()}, {'extra':'not-allowed'}]:
             with self.assertRaises(ValueError):backup.packet({**value,**change})
 
@@ -229,6 +265,8 @@ class OwnedBackupGuards(unittest.TestCase):
     def test_daily_unit_has_no_secret_arguments_or_app_restart_or_key_export(self):
         self.assertIn('03:15:00 UTC',installer.TIMER);self.assertIn('Persistent=true',installer.TIMER)
         self.assertIn('xmail-owned-backup.py --backup',installer.SERVICE)
+        for line in ['Restart=on-failure','RestartSec=20min','StartLimitIntervalSec=5h','StartLimitBurst=8','TimeoutStartSec='+str(backup.RUN_SECONDS+50)]:
+            self.assertIn('\n'+line+'\n',installer.SERVICE)
         for forbidden in ['DATABASE_URL','PRIVATE KEY','docker restart','docker stop','ssh-agent','Environment=']:
             self.assertNotIn(forbidden,installer.SERVICE+installer.TIMER)
 
@@ -273,7 +311,7 @@ class OwnedBackupGuards(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             stage=Path(tmp);(stage/'snapshot.dump').write_bytes(b'offline fixture')
             with patch.object(backup.shutil,'disk_usage',return_value=SimpleNamespace(free=2*1024**3)),patch('builtins.open',side_effect=opened),patch.object(backup.subprocess,'run',side_effect=run),patch.object(backup.time,'sleep'):
-                backup.restore(m,{},stage,expected,operation)
+                backup.restore(m,{},stage,expected,operation,1)
         self.assertEqual(state['tcpAttempts'],2);self.assertTrue(state['removed'])
         create=next(x for x in calls if x[:2]==['docker','run'])
         self.assertIn('/var/lib/postgresql/data:rw,size=536870912',create)

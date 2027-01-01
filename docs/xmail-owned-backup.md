@@ -1,7 +1,7 @@
 # Current owned SQL disaster recovery
 
 This operator covers the current authoritative Xmail SQL database, including all
-70 business tables, four identity tables and the 80-entry migration ledger. It
+all business tables, the four identity tables and the complete migration ledger. It
 does not re-export the frozen Supabase public database. R2 objects, mail TLS,
 Google CA keys and application environment files are outside this database
 archive. Existing R2 storage settings are preserved.
@@ -86,7 +86,9 @@ timer but leaves it stopped until the first real verified backup. Start and
 read back the timer only after that proof. The service has CPU/memory/time bounds
 and writes only aggregate outcome/static errors to the journal. Locks reject
 overlapping runs. A failed run preserves the app and all published backups.
-Future schema/ledger changes require reviewing these explicit count guards.
+A failed run is tried again every 20 minutes, up to eight times.
+Table and ledger counts are floors (79 and 83): a new migration needs no change
+here. A migration that drops a table must lower `MIN_TABLES` on both hosts first.
 
 ## Installation and verification
 
@@ -192,3 +194,25 @@ ignored constraint. CI requires the original raw form to reproduce the mismatch,
 the deparser form to match completely, and a changed bound128→127 to remain a
 hard constraints mismatch. The database constraints and business rows themselves
 are never rewritten by this correction.
+## Why nightly runs were refused, and the limits since 2027-01-01
+
+From 2026-12-23 to 2026-12-31 six of nine nights had no backup. The run reused
+the cutover admission `capacity()`, which refuses above 512 MiB of swap in use.
+Every refused night on record had 544 to 1050 MiB in swap and every good night at
+most 486 MiB, while 1.2 to 1.9 GiB of RAM was available all along. Linux keeps idle
+pages in swap after a busy period, so the number says nothing about the present.
+
+- `source_capacity()` asks for 768 MiB of `MemAvailable` and 3 GiB of disk. Swap
+  in use is not a condition.
+- The temporary restore is sized from the live database: twice its size plus
+  64 MiB, never under 512 MiB, with 256 MiB more for the container. The fixed
+  512 MiB had reached 489 MiB with a 234 MiB database and failed a rehearsal at
+  249 MiB. `wal_level=minimal` removes 192 MiB of WAL from that space.
+- The header carries `databaseBytes`, so both hosts must run the same version.
+  Replace the script on the target first, then on the source.
+- Time limits nest: query 240 s, restore 600 s, receiver 1200 s, run 1500 s.
+- `skale-watchdog.sh` on the target (skaleclub-apps repository) sends a Telegram
+  alert when the newest verified archive is older than 30 hours. It also covers
+  a stopped timer or a source host that is down.
+
+The older 512 MiB/768 MiB figures in this document are the minimum, not a cap.

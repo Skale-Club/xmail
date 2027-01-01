@@ -111,11 +111,11 @@ def main():
             if check_roundtrip:settings=[(64,512,768)]*3
             for index,(locks,data_mib,memory_mib) in enumerate(settings):
                 backup.RESTORE_DATA_BYTES=data_mib*1024*1024;backup.RESTORE_MEMORY_MIB=memory_mib
-                backup.restore_arguments=lambda name,op:original_arguments(name,op)+['-c','max_locks_per_transaction='+str(locks)]
+                backup.restore_arguments=lambda *values:original_arguments(*values)+['-c','max_locks_per_transaction='+str(locks)]
                 last_state[0]=None
                 passed=False;comparison=None;drift_kind[0]=index
                 if check_roundtrip:backup.manifest_sql=raw_sql if index==0 else pretty_sql
-                try: backup.restore(m,c,stage,pretty_expected if check_roundtrip and index>0 else expected,operation);passed=True
+                try: backup.restore(m,c,stage,pretty_expected if check_roundtrip and index>0 else expected,operation,1);passed=True
                 except backup.RestoreQueryFailure as error:last_state[0]=error.sqlState
                 except backup.RestoreManifestMismatch as error:comparison=error.comparison
                 except Exception: pass
