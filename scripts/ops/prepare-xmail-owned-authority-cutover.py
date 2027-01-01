@@ -13,7 +13,7 @@ import secrets
 import stat
 import sys
 
-PILOT_SHA = 'afb0796cfac4aefb9b7573e04c9acb13e68002b15defd3498c5037711303b79a'
+PILOT_SHA = '89591bdfea3f9a70ba0891d4b3b65862369a0135311dd4db78a1d4ca2c6bbb20'
 FACT_KEYS = ['adminUserId','bindingId','sessionHash','legacyAnchorBindingId','legacyAnchorSessionHash']
 CHECK_KEYS = ['independentLegacyProof','freshGoogleProof','ownedSessionAccepted','applicationAdminVerified']
 GOOGLE_KEYS = set('XMAIL_GOOGLE_AUTH_ENABLED XMAIL_GOOGLE_AUTH_PROJECT_ID XMAIL_GOOGLE_AUTH_PROJECT_NUMBER XMAIL_GOOGLE_AUTH_WEB_API_KEY XMAIL_GOOGLE_AUTH_ADC_MODE XMAIL_GOOGLE_AUTH_ADC_FILE XMAIL_GOOGLE_AUTH_ADC_AUDIENCE XMAIL_GOOGLE_AUTH_ADC_SERVICE_ACCOUNT XMAIL_GOOGLE_AUTH_ORIGIN'.split())

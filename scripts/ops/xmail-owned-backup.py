@@ -22,7 +22,7 @@ SOURCE='49.13.197.250';TARGET='188.245.112.3'
 PG='e12scyfsrp822dag7m9wwd4x'
 PG_IMAGE='sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b'
 RECIPIENT_SHA='2efbf3fc906a50317413cb6994842229b81062897a3d3849dd3f835abbdfa0cb'
-LIB_SHA='4258aee3abe65ed90cf3467c3bf18c1245655958767a9a340e49a726c779584e'
+LIB_SHA='02c6d09a5392cdb7b5b5fa2e8c25b263a7ff830e76cfcf25a18092533814bad3'
 CRYPTO_SHA='1ebdd1f376989da5010d8b78ba78c7d0c91fae58a992a8a4ba1394a513765cff'
 OPS=Path('/opt/xmail/owned-backup-ops')
 ARCHIVES=Path('/opt/xmail/offsite-backups/owned-v1')
@@ -344,24 +344,13 @@ def receive(m,c):
         os.close(lock)
 
 
-def source_capacity(m):
-    # Swap in use is deliberately not a condition. Linux leaves idle pages in
-    # swap for days after one busy evening, so "at most 512 MiB used" refused
-    # night after night with 1.2 to 1.9 GiB of RAM available. MemAvailable is
-    # the kernel's own estimate of what can be used without swapping.
-    memory=dict(re.findall(r'^(\w+):\s+(\d+) kB$',Path('/proc/meminfo').read_text(),re.M))
-    need(int(memory['MemAvailable'])>=768*1024)
-    need(all(shutil.disk_usage(path).free>=3*1024**3 for path in ['/opt','/tmp']))
-    need(m.call(['stat','-f','-c','%T','/tmp']).decode().strip() not in ['tmpfs','ramfs','hugetlbfs','devtmpfs'])
-
-
 def backup(m,c):
     import fcntl
     private_dir(c,OPS)
     lock=os.open(OPS/'backup.lock',os.O_WRONLY|os.O_NOFOLLOW);info=os.fstat(lock)
     need(info.st_uid==info.st_gid==0 and stat.S_IMODE(info.st_mode)==0o600 and info.st_nlink==1 and info.st_size==0)
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    source_capacity(m)
+    m.capacity()
     old=m.inspect('xmail');pg=m.inspect(PG)
     env=dict(x.split('=',1) for x in old['Config']['Env']);from urllib.parse import urlsplit
     need(old['State']['Running'] is True and old['State'].get('Health',{}).get('Status')=='healthy'

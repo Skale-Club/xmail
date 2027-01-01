@@ -164,11 +164,12 @@ class OwnedBackupGuards(unittest.TestCase):
         self.assertLess(backup.QUERY_SECONDS+backup.RESTORE_SECONDS,backup.RECEIVER_SECONDS)
         self.assertLess(backup.RECEIVER_SECONDS,backup.RUN_SECONDS)
 
-    def test_stale_swap_never_refuses_the_backup_but_low_memory_or_disk_does(self):
+    def test_stale_swap_never_refuses_backup_or_release_but_low_memory_or_disk_does(self):
+        m,_=self.libraries()
         def check(available,swap_free,free=4*1024**3,kind=b'ext2/ext3\n'):
             text='MemTotal:        3911000 kB\nMemAvailable:    '+str(available)+' kB\nSwapTotal:       2097148 kB\nSwapFree:        '+str(swap_free)+' kB\n'
-            with patch.object(backup.Path,'read_text',return_value=text),patch.object(backup.shutil,'disk_usage',return_value=SimpleNamespace(free=free)):
-                backup.source_capacity(SimpleNamespace(call=lambda *_:kind))
+            with patch.object(m.Path,'read_text',return_value=text),patch.object(m.shutil,'disk_usage',return_value=SimpleNamespace(free=free)),patch.object(m,'call',lambda *_:kind):
+                m.capacity()
         # Real refused nights: 2026-12-24, 26, 27, 29 and 31 (MB available, MB of swap used).
         for available,used in [(1806,609),(1231,1050),(1969,878),(1866,544),(1941,635)]:
             check(available*1024,2097148-used*1024)

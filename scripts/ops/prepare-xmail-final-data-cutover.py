@@ -464,8 +464,12 @@ def archive_command(arguments, destination):
 
 
 def capacity():
+    # Swap in use is deliberately not a condition. Linux leaves idle pages in
+    # swap for days after one busy evening, so "at most 512 MiB used" refused
+    # backups and releases with 1.2 to 1.9 GiB of RAM available. MemAvailable is
+    # the kernel's own estimate of what can be used without swapping.
     memory = dict(re.findall(r'^(\w+):\s+(\d+) kB$', Path('/proc/meminfo').read_text(), re.M))
-    need(int(memory['MemAvailable']) >= 786432 and int(memory['SwapTotal'])-int(memory['SwapFree']) <= 524288)
+    need(int(memory['MemAvailable']) >= 786432)
     need(shutil.disk_usage('/opt').free >= 3*1024**3 and shutil.disk_usage('/tmp').free >= 3*1024**3)
     need(call(['stat', '-f', '-c', '%T', '/tmp']).decode().strip() not in ['tmpfs', 'ramfs', 'hugetlbfs', 'devtmpfs'])
 

@@ -197,13 +197,13 @@ are never rewritten by this correction.
 ## Why nightly runs were refused, and the limits since 2027-01-01
 
 From 2026-12-23 to 2026-12-31 six of nine nights had no backup. The run reused
-the cutover admission `capacity()`, which refuses above 512 MiB of swap in use.
+the shared admission `capacity()`, which refused above 512 MiB of swap in use.
 Every refused night on record had 544 to 1050 MiB in swap and every good night at
 most 486 MiB, while 1.2 to 1.9 GiB of RAM was available all along. Linux keeps idle
 pages in swap after a busy period, so the number says nothing about the present.
 
-- `source_capacity()` asks for 768 MiB of `MemAvailable` and 3 GiB of disk. Swap
-  in use is not a condition.
+- `capacity()` asks for 768 MiB of `MemAvailable` and 3 GiB of disk. Swap in use
+  is not a condition. Releases use the same function at `host-capacity`.
 - The temporary restore is sized from the live database: twice its size plus
   64 MiB, never under 512 MiB, with 256 MiB more for the container. The fixed
   512 MiB had reached 489 MiB with a 234 MiB database and failed a rehearsal at
